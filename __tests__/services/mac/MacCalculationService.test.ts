@@ -13,6 +13,10 @@ import {
   calculateCargoMACIndex,
   calculateTotalIndex,
   calculateZeroFuelWeight,
+  calculateCrewFs,
+  calculateCrewIndex,
+  calculateConfigurationIndex,
+  calculateEtcIndex,
 } from '../../../src/services/mac';
 
 import { setupTestDatabase, cleanupTestDatabase } from '../db/testHelpers';
@@ -25,6 +29,8 @@ import {
   createMission,
   createCargoType,
   createCargoItem,
+  getMissionById,
+  updateMission,
 } from '../../../src/services/db/operations';
 import { DEFAULT_LOADMASTER_WEIGHT } from '../../../src/constants';
 
@@ -130,6 +136,35 @@ describe('MAC Calculation Service', () => {
       const weight = calculateLoadmastersWeight(1);
       expect(weight).toBe(DEFAULT_LOADMASTER_WEIGHT);
     });
+  });
+
+  it('converts crew FS to index and back without rounding the source of truth', () => {
+    expect(calculateCrewIndex(2, 400)).toBeCloseTo(-0.907528, 6);
+    const fs = calculateCrewFs(2, -1.25);
+    expect(fs).toBeCloseTo(349.636470588, 8);
+    expect(calculateCrewIndex(2, fs!)).toBeCloseTo(-1.25, 10);
+    expect(calculateCrewFs(0, -1.25)).toBeUndefined();
+  });
+
+  it('includes saved cockpit crew and manual indices in mission totals, preserving a zero override', async () => {
+    const original = (await getMissionById(missionId)).results[0].data as Mission;
+    const initialWeight = await calculateTotalAircraftWeight(missionId);
+    const initialBaseWeight = await calculateBaseWeight(missionId);
+    const initialIndex = await calculateTotalIndex(missionId);
+    const cockpitFs = 400;
+    const configurationIndex = -2;
+    const updated = await updateMission({...original, cockpit: 2, cockpit_fs: cockpitFs, configuration_index: configurationIndex, etc_index: 0});
+    expect(updated.error).toBeUndefined();
+    expect(await calculateTotalAircraftWeight(missionId)).toBe(initialWeight + 340);
+    expect(await calculateBaseWeight(missionId)).toBe(initialBaseWeight + 340);
+    expect(await calculateTotalIndex(missionId)).toBeCloseTo(
+      initialIndex + calculateCrewIndex(2, cockpitFs) + configurationIndex - calculateEtcIndex(original.etc_weight),
+      8,
+    );
+
+    const reset = await updateMission({...original, configuration_weights: 250});
+    expect(reset.error).toBeUndefined();
+    expect(await calculateTotalIndex(missionId)).toBeCloseTo(initialIndex + calculateConfigurationIndex(250), 8);
   });
 
   describe('calculateLoadmastersIndex', () => {

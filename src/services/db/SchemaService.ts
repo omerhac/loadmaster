@@ -5,15 +5,28 @@
 import { SchemaDefinition } from './DatabaseTypes';
 import { DatabaseFactory } from './DatabaseService';
 import { TestDatabaseService } from './TestDatabaseService';
+
+const MISSION_PLANNING_COLUMNS = {
+  cockpit: 'REAL NOT NULL DEFAULT 0',
+  cockpit_fs: 'REAL NOT NULL DEFAULT 0',
+  configuration_index: 'REAL',
+  etc_index: 'REAL',
+};
 /**
  * Creates the complete database schema for the LoadMaster application
  */
 export async function initializeLoadmasterDatabase(provided_db: TestDatabaseService | null = null): Promise<void> {
-  if (provided_db) {
-    await provided_db.initializeSchema(generateSchemaSQL());
-  } else {
-    const db = await DatabaseFactory.getDatabase();
-    await db.initializeSchema(generateSchemaSQL());
+  const db = provided_db ?? await DatabaseFactory.getDatabase();
+  await db.initializeSchema(generateSchemaSQL());
+
+  const columns = await db.executeQuery('PRAGMA table_info(mission);');
+  if (columns.error) { throw new Error(columns.error.message); }
+  const existing = new Set(columns.results.map(result => result.data?.name));
+  for (const [name, definition] of Object.entries(MISSION_PLANNING_COLUMNS)) {
+    if (!existing.has(name)) {
+      const result = await db.executeQuery(`ALTER TABLE mission ADD COLUMN ${name} ${definition};`);
+      if (result.error) { throw new Error(result.error.message); }
+    }
   }
 }
 
@@ -33,6 +46,7 @@ export function getSchemaDefinitions(): SchemaDefinition[] {
     getUserTableSchema(),
     getAircraftTableSchema(),
     getMissionTableSchema(),
+    getPlanningPresetTableSchema(),
     getCargoTypeTableSchema(),
     getCargoItemTableSchema(),
     getCompartmentTableSchema(),
@@ -107,7 +121,23 @@ export function getMissionTableSchema(): SchemaDefinition {
         external_fuel REAL NOT NULL DEFAULT 0,
         aircraft_id INTEGER NOT NULL,
         aircraft_empty_weight REAL,
+        ${Object.entries(MISSION_PLANNING_COLUMNS).map(([name, definition]) => `${name} ${definition}`).join(',\n        ')},
         FOREIGN KEY (aircraft_id) REFERENCES aircraft (id)
+      );
+    `,
+  };
+}
+
+function getPlanningPresetTableSchema(): SchemaDefinition {
+  return {
+    tableName: 'planning_preset',
+    createStatement: `
+      CREATE TABLE IF NOT EXISTS planning_preset (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK (kind IN ('configuration', 'etc')),
+        name TEXT NOT NULL,
+        weight REAL NOT NULL,
+        weight_index REAL NOT NULL
       );
     `,
   };

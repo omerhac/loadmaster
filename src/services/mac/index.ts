@@ -4,14 +4,19 @@
 
 export {
   calculateMACPercent,
+  calculateMACPercentFromCG,
   calculateMACIndex,
   calculateAircraftCG,
+  calculateAircraftCGFromTotals,
   calculateAdditionalWeightsMACIndex as calculateAdditionalWeightsMAC,
   calculateTotalAircraftWeight,
   calculateFuelMAC,
+  calculateFuelIndex,
   getEmptyAircraftMACIndex,
   calculateLoadmastersWeight,
   calculateLoadmastersIndex,
+  calculateCrewIndex,
+  calculateCrewFs,
   calculateBaseWeight,
   calculateTotalFuelWeight,
   calculateCargoWeight,
@@ -23,6 +28,7 @@ export {
   calculateFoodIndex,
   calculateSafetyGearIndex,
   calculateEtcIndex,
+  WEIGHT_STATIONS,
 } from './MacCalculationService';
 
 /**

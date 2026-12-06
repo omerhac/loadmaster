@@ -3,26 +3,25 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, Switch } from 'rea
 import { MissionSettings, FuelDistribution, CargoItem } from '../../types';
 import { styles } from '../Preview/Preview.styles';
 import LocationDropdown from './LocationDropdown';
+import CrewWeightRow from './CrewWeightRow';
+import PlanningNumberCell from './PlanningNumberCell';
+import PlanningPresets from './PlanningPresets';
 import {
   calculateMACIndex,
-  calculateMACPercent,
-  calculateTotalAircraftWeight,
-  calculateFuelMAC,
-  calculateAdditionalWeightsMAC,
-  getEmptyAircraftMACIndex,
-  calculateAircraftCG,
-  calculateLoadmastersIndex,
-  calculateBaseWeight,
-  calculateTotalFuelWeight,
+  calculateMACPercentFromCG,
+  calculateFuelIndex,
+  calculateAircraftCGFromTotals,
+  calculateCrewIndex,
+  calculateCrewFs,
+  calculateLoadmastersWeight,
   calculateCargoWeight,
   calculateCargoMACIndex,
-  calculateTotalIndex,
-  calculateZeroFuelWeight,
   calculateConfigurationIndex,
   calculateCrewGearIndex,
   calculateFoodIndex,
   calculateSafetyGearIndex,
   calculateEtcIndex,
+  WEIGHT_STATIONS,
 } from '../../services/mac';
 import {
   DEFAULT_SAFETY_GEAR_WEIGHT,
@@ -34,6 +33,7 @@ import {
   DEFAULT_AIRCRAFT_ID,
   DEFAULT_LOADMASTER_WEIGHT,
   DEFAULT_CARGO_TYPE_ID,
+  TAXI_FUEL_WEIGHT,
 } from '../../constants';
 
 const DEFAULT_MISSION_SETTINGS: MissionSettings = {
@@ -77,20 +77,9 @@ interface MissionSettingsProps {
   onUpdateItem?: (item: CargoItem) => void;
 }
 
-interface CalculatedValues {
-  macPercent: number;
-  totalWeight: number;
-  zeroFuelWeight: number;
-  baseWeight: number;
-  totalFuelWeight: number;
+interface CargoTotals {
   cargoWeight: number;
   cargoMACIndex: number;
-  fuelMACIndex: number;
-  additionalWeightsMACIndex: number;
-  emptyAircraftMACIndex: number;
-  loadmastersIndex: number;
-  totalIndex: number;
-  aircraftCG: number;
 }
 
 const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
@@ -103,7 +92,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
 }) => {
   const [formData, setFormData] = useState<MissionSettings>(settings || DEFAULT_MISSION_SETTINGS);
   const [macIndices, setMacIndices] = useState<Record<string, number>>({});
-  const [calculatedValues, setCalculatedValues] = useState<CalculatedValues | null>(null);
+  const [cargoTotals, setCargoTotals] = useState<CargoTotals>({cargoWeight: 0, cargoMACIndex: 0});
   const [newCargoName, setNewCargoName] = useState('');
   const [newCargoWeight, setNewCargoWeight] = useState('');
   const [newCargoFs, setNewCargoFs] = useState('');
@@ -111,7 +100,6 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
   const onDeckItems = cargoItems.filter(item => item.status === 'onDeck');
   const onDeckItemIds = onDeckItems.map(i => i.id).join(',');
   const missionId = formData?.id ? parseInt(String(formData.id), 10) : null;
-  const aircraftId = formData?.aircraftId ? parseInt(String(formData.aircraftId), 10) : null;
 
   useEffect(() => {
     if (settings) {
@@ -146,46 +134,11 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
         if (cancelled) {return;}
         setMacIndices(indices);
 
-        // Fetch all other calculations
-        const results = await Promise.all([
-          calculateMACPercent(missionId).catch(() => 0),
-          calculateTotalAircraftWeight(missionId).catch(() => 0),
-          calculateZeroFuelWeight(missionId).catch(() => 0),
-          calculateBaseWeight(missionId).catch(() => 0),
-          calculateTotalFuelWeight(missionId).catch(() => 0),
+        const [cargoWeight, cargoMACIndex] = await Promise.all([
           calculateCargoWeight(missionId).catch(() => 0),
           calculateCargoMACIndex(missionId).catch(() => 0),
-          calculateFuelMAC(missionId).catch(() => 0),
-          calculateAdditionalWeightsMAC(missionId).catch(() => 0),
-          calculateLoadmastersIndex(missionId).catch(() => 0),
-          calculateTotalIndex(missionId).catch(() => 0),
         ]);
-
-        if (cancelled) {return;}
-
-        const [
-          macPercent, totalWeight, zeroFuelWeight, baseWeight,
-          totalFuelWeight, cargoWeight, cargoMACIndex, fuelMACIndex,
-          additionalWeightsMACIndex, loadmastersIndex, totalIndex,
-        ] = results;
-
-        let emptyAircraftMACIndex = 0;
-        if (aircraftId && !isNaN(aircraftId)) {
-          try { emptyAircraftMACIndex = await getEmptyAircraftMACIndex(aircraftId); } catch { /* ignore */ }
-        }
-
-        if (cancelled) {return;}
-
-        let aircraftCG = 0;
-        try { aircraftCG = await calculateAircraftCG(missionId, totalIndex); } catch { /* ignore */ }
-
-        if (cancelled) {return;}
-
-        setCalculatedValues({
-          macPercent, totalWeight, zeroFuelWeight, baseWeight, totalFuelWeight,
-          cargoWeight, cargoMACIndex, fuelMACIndex, additionalWeightsMACIndex,
-          emptyAircraftMACIndex, loadmastersIndex, totalIndex, aircraftCG,
-        });
+        if (!cancelled) { setCargoTotals({cargoWeight, cargoMACIndex}); }
       } catch (error) {
         console.warn('Failed to fetch calculations:', error);
       }
@@ -194,7 +147,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
     fetchCalculations();
 
     return () => { cancelled = true; };
-  }, [missionId, aircraftId, onDeckItemIds, cargoItems, settings]);
+  }, [missionId, onDeckItemIds, cargoItems]);
 
   const handleChange = useCallback((name: string, value: string | number | boolean) => {
     if (name.startsWith('fuelDistribution.')) {
@@ -211,6 +164,11 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
   const handleNumericChange = useCallback((name: string, value: string) => {
     handleChange(name, parseInt(value, 10) || 0);
   }, [handleChange]);
+
+  const editCrewIndex = (field: 'loadmastersFs' | 'cockpitFs', count: number, index: number) => {
+    const fs = calculateCrewFs(count, index);
+    if (fs !== undefined) { handleChange(field, fs); }
+  };
 
   const handleSubmit = useCallback(() => {
     onSave({
@@ -245,29 +203,31 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
     return num.toFixed(2);
   };
 
-  const cv = calculatedValues;
   const fuel = formData.fuelDistribution;
+  const totalFuelWeight = fuel.outbd + fuel.inbd + fuel.aux + fuel.ext + fuel.fuselage;
+  const baseWeight = formData.aircraftEmptyWeight + formData.configurationWeights +
+    calculateLoadmastersWeight(formData.loadmasters + formData.cockpit) +
+    formData.crewGearWeight + formData.foodWeight + formData.safetyGearWeight + formData.etcWeight;
+  const takeoffWeight = baseWeight + totalFuelWeight + cargoTotals.cargoWeight - TAXI_FUEL_WEIGHT;
 
   // Calculate individual indices for each item type
-  const emptyIdx = cv?.emptyAircraftMACIndex ?? 0;
-  const configIdx = calculateConfigurationIndex(formData.configurationWeights ?? 0);
+  const emptyIdx = Number(formData.aircraftIndex) || 0;
+  const configIdx = calculateConfigurationIndex(formData.configurationWeights ?? 0, formData.configurationIndex);
   const crewGearIdx = calculateCrewGearIndex(formData.crewGearWeight ?? 0);
   const foodIdx = calculateFoodIndex(formData.foodWeight ?? 0);
   const safetyGearIdx = calculateSafetyGearIndex(formData.safetyGearWeight ?? 0);
-  const etcIdx = calculateEtcIndex(formData.etcWeight ?? 0);
-  const loadmastersIdx = cv?.loadmastersIndex ?? 0;
-  const fuelIdx = cv?.fuelMACIndex ?? 0;
-  const cargoIdx = cv?.cargoMACIndex ?? 0;
-
-  // Calculate base index (sum of all base weight indices)
-  const baseIdx = emptyIdx + configIdx + crewGearIdx + foodIdx + safetyGearIdx + etcIdx + loadmastersIdx;
+  const etcIdx = calculateEtcIndex(formData.etcWeight ?? 0, formData.etcIndex);
+  const loadmastersIdx = calculateCrewIndex(formData.loadmasters, formData.loadmastersFs);
+  const cockpitIdx = calculateCrewIndex(formData.cockpit, formData.cockpitFs ?? 0);
+  const fuelIdx = calculateFuelIndex(fuel);
+  const cargoIdx = cargoTotals.cargoMACIndex;
 
   // Cumulative totals (running total as each row is added)
-  // Order: Empty -> Config -> Loadmasters -> Crew Gear -> Food -> Safety Gear -> ETC -> Base -> Fuel
   let cumulative = 0;
   const emptyCum = (cumulative += emptyIdx);
   const configCum = (cumulative += configIdx);
   const loadmastersCum = (cumulative += loadmastersIdx);
+  const cockpitCum = (cumulative += cockpitIdx);
   const crewGearCum = (cumulative += crewGearIdx);
   const foodCum = (cumulative += foodIdx);
   const safetyGearCum = (cumulative += safetyGearIdx);
@@ -275,6 +235,9 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
   const baseCum = etcCum;
   const fuelCum = (cumulative += fuelIdx);
   const cargoCum = (cumulative += cargoIdx);
+  const macPercent = takeoffWeight > 0
+    ? calculateMACPercentFromCG(calculateAircraftCGFromTotals(takeoffWeight, cargoCum))
+    : undefined;
 
   return (
     <View style={styles.container}>
@@ -293,7 +256,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightHeaderText}>Item</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colFs]}>
-                    <Text style={styles.weightHeaderText} />
+                    <Text style={styles.weightHeaderText}>FS</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colWeight]}>
                     <Text style={styles.weightHeaderText}>Weight(lb)</Text>
@@ -305,13 +268,13 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightHeaderText}>Cumulative</Text>
                   </View>
                   <View style={[styles.weightHeaderCellLast, styles.colAction]}>
-                    <Text style={styles.weightHeaderText} />
+                    <Text style={styles.weightHeaderText}>Preset</Text>
                   </View>
                 </View>
 
                 <View style={styles.weightRow}>
                   <View style={[styles.weightCell, styles.colName]}>
-                    <Text style={styles.weightText}>Empty Aircraft</Text>
+                    <Text style={styles.weightText}>Empty Weight</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
                     <Text style={styles.weightTextCenter} />
@@ -338,58 +301,61 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Configuration</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.configuration.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
-                    <TextInput
-                      style={styles.inputSmall}
-                      value={(formData.configurationWeights ?? 0).toString()}
-                      onChangeText={(v) => handleNumericChange('configurationWeights', v)}
-                      keyboardType="numeric"
+                    <PlanningNumberCell
+                      label="Configuration weight"
+                      value={formData.configurationWeights}
+                      onChange={(weight) => setFormData(prev => ({...prev, configurationWeights: weight, configurationIndex: undefined}))}
                     />
                   </View>
                   <View style={[styles.weightCell, styles.colIndex]}>
-                    <Text style={styles.weightTextCenter}>{fmt(configIdx)}</Text>
+                    <PlanningNumberCell
+                      label="Configuration Idx"
+                      value={configIdx}
+                      onChange={(index) => setFormData(prev => ({...prev, configurationIndex: index}))}
+                    />
                   </View>
                   <View style={[styles.weightCell, styles.colCum]}>
                     <Text style={styles.weightTextCenter}>{fmt(configCum)}</Text>
                   </View>
-                  <View style={[styles.weightCellLast, styles.colAction]} />
+                  <View style={[styles.weightCellLast, styles.colAction]}>
+                    <PlanningPresets
+                      kind="configuration"
+                      label="Configuration"
+                      weight={formData.configurationWeights}
+                      index={configIdx}
+                      onApply={({weight, index}) => setFormData(prev => ({...prev, configurationWeights: weight, configurationIndex: index}))}
+                    />
+                  </View>
                 </View>
 
-                <View style={styles.weightRow}>
-                  <View style={[styles.weightCell, styles.colName]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Text style={styles.weightText}>Loadmasters</Text>
-                      <TextInput
-                        style={[styles.inputSmall, { width: 40 }]}
-                        value={(formData.loadmasters ?? 0).toString()}
-                        onChangeText={(v) => handleNumericChange('loadmasters', v)}
-                        keyboardType="numeric"
-                      />
-                    </View>
-                  </View>
-                  <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
-                  </View>
-                  <View style={[styles.weightCell, styles.colWeight]}>
-                    <Text style={styles.weightTextCenter}>{fmt((formData.loadmasters || 0) * 170)}</Text>
-                  </View>
-                  <View style={[styles.weightCell, styles.colIndex]}>
-                    <Text style={styles.weightTextCenter}>{fmt(loadmastersIdx)}</Text>
-                  </View>
-                  <View style={[styles.weightCell, styles.colCum]}>
-                    <Text style={styles.weightTextCenter}>{fmt(loadmastersCum)}</Text>
-                  </View>
-                  <View style={[styles.weightCellLast, styles.colAction]} />
-                </View>
+                <CrewWeightRow
+                  name="Loadmasters"
+                  count={formData.loadmasters}
+                  fs={formData.loadmastersFs}
+                  cumulative={loadmastersCum}
+                  onCountChange={(count) => handleChange('loadmasters', Math.max(0, Math.trunc(count)))}
+                  onFsChange={(fs) => handleChange('loadmastersFs', fs)}
+                  onIndexChange={(index) => editCrewIndex('loadmastersFs', formData.loadmasters, index)}
+                />
+                <CrewWeightRow
+                  name="Cockpit"
+                  count={formData.cockpit}
+                  fs={formData.cockpitFs ?? 0}
+                  cumulative={cockpitCum}
+                  onCountChange={(count) => handleChange('cockpit', Math.max(0, Math.trunc(count)))}
+                  onFsChange={(fs) => handleChange('cockpitFs', fs)}
+                  onIndexChange={(index) => editCrewIndex('cockpitFs', formData.cockpit, index)}
+                />
 
                 <View style={styles.weightRow}>
                   <View style={[styles.weightCell, styles.colName]}>
                     <Text style={styles.weightText}>Crew Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.crewGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <TextInput
@@ -413,7 +379,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Food</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.food.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <TextInput
@@ -437,7 +403,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Safety Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.safetyGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <TextInput
@@ -461,37 +427,48 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>ETC</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.etc.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
-                    <TextInput
-                      style={styles.inputSmall}
-                      value={(formData.etcWeight ?? 0).toString()}
-                      onChangeText={(v) => handleNumericChange('etcWeight', v)}
-                      keyboardType="numeric"
+                    <PlanningNumberCell
+                      label="ETC weight"
+                      value={formData.etcWeight}
+                      onChange={(weight) => setFormData(prev => ({...prev, etcWeight: weight, etcIndex: undefined}))}
                     />
                   </View>
                   <View style={[styles.weightCell, styles.colIndex]}>
-                    <Text style={styles.weightTextCenter}>{fmt(etcIdx)}</Text>
+                    <PlanningNumberCell
+                      label="ETC Idx"
+                      value={etcIdx}
+                      onChange={(index) => setFormData(prev => ({...prev, etcIndex: index}))}
+                    />
                   </View>
                   <View style={[styles.weightCell, styles.colCum]}>
                     <Text style={styles.weightTextCenter}>{fmt(etcCum)}</Text>
                   </View>
-                  <View style={[styles.weightCellLast, styles.colAction]} />
+                  <View style={[styles.weightCellLast, styles.colAction]}>
+                    <PlanningPresets
+                      kind="etc"
+                      label="ETC"
+                      weight={formData.etcWeight}
+                      index={etcIdx}
+                      onApply={({weight, index}) => setFormData(prev => ({...prev, etcWeight: weight, etcIndex: index}))}
+                    />
+                  </View>
                 </View>
 
                 <View style={[styles.weightRow, styles.weightRowHighlight]}>
                   <View style={[styles.weightCell, styles.colName]}>
-                    <Text style={styles.weightTextBold}>Base Weight</Text>
+                    <Text style={styles.weightTextBold}>Basic Weight</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
                     <Text style={styles.weightTextCenter} />
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
-                    <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(cv?.baseWeight)}</Text>
+                    <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseWeight)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colIndex]}>
-                    <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseIdx)}</Text>
+                    <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseCum)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colCum]}>
                     <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseCum)}</Text>
@@ -507,7 +484,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightTextCenter} />
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
-                    <Text style={styles.weightTextCenter}>{fmt(cv?.totalFuelWeight)}</Text>
+                    <Text style={styles.weightTextCenter}>{fmt(totalFuelWeight)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colIndex]}>
                     <Text style={styles.weightTextCenter}>{fmt(fuelIdx)}</Text>
@@ -664,7 +641,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                       <Text style={styles.cargoText}>-</Text>
                     </View>
                     <View style={[styles.cargoCell, styles.colWeight]}>
-                      <Text style={styles.weightTextBold}>{fmt(cv?.cargoWeight)}</Text>
+                      <Text style={styles.weightTextBold}>{fmt(cargoTotals.cargoWeight)}</Text>
                     </View>
                     <View style={[styles.cargoCell, styles.colIndex]}>
                       <Text style={styles.weightTextBold}>{fmt(cargoIdx)}</Text>
@@ -679,18 +656,19 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                 {/* Total Weight Summary */}
                 <View style={[styles.cargoRow, styles.weightRowHighlight]}>
                   <View style={[styles.cargoCell, styles.colName]}>
-                    <Text style={styles.weightTextBold}>Total Weight</Text>
+                    <Text style={styles.weightTextBold}>Takeoff Weight</Text>
                   </View>
                   <View style={[styles.cargoCell, styles.colFs]}>
                     <Text style={styles.cargoText}>-</Text>
                   </View>
                   <View style={[styles.cargoCell, styles.colWeight]}>
-                    <Text style={[styles.weightTextBold, { fontSize: 13 }]}>{fmt(cv?.totalWeight)}</Text>
+                    <Text style={[styles.weightTextBold, { fontSize: 13 }]}>{fmt(takeoffWeight)}</Text>
                   </View>
                   <View style={[styles.cargoCell, styles.colIndex]}>
                     <Text style={styles.cargoText}>-</Text>
                   </View>
                   <View style={[styles.cargoCell, styles.colCum]}>
+                    <Text style={styles.weightTextBold}>Total Index</Text>
                     <Text style={styles.weightTextBold}>{fmt(cargoCum)}</Text>
                   </View>
                   <View style={[styles.cargoCellLast, styles.colAction]} />
@@ -699,7 +677,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                 {/* MAC% Display */}
                 <View style={{ backgroundColor: '#FFE135', padding: 8, alignItems: 'center', borderTopWidth: 2, borderTopColor: '#000' }}>
                   <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#000' }}>
-                    MAC: {fmt(cv?.macPercent)}%
+                    MAC: {fmt(macPercent)}%
                   </Text>
                 </View>
               </View>
@@ -825,12 +803,12 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={[styles.fuelText, { fontWeight: 'bold' }]}>Total</Text>
                   </View>
                   <View style={[styles.fuelCellLast, { flex: 3 }]}>
-                    <Text style={[styles.fuelText, { fontWeight: 'bold' }]}>{fmt(cv?.totalFuelWeight)}</Text>
+                    <Text style={[styles.fuelText, { fontWeight: 'bold' }]}>{fmt(totalFuelWeight)}</Text>
                   </View>
                 </View>
               </View>
               <View style={styles.formRow}>
-                <Text style={styles.formLabel}>Fuel Pods</Text>
+                <Text style={styles.formLabel}>AR Pods</Text>
                 <Switch
                   value={formData.fuelPods}
                   onValueChange={(v) => handleChange('fuelPods', v)}

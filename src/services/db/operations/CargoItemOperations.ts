@@ -42,7 +42,7 @@ export async function createCargoItem(cargoItem: CargoItem): Promise<DatabaseRes
     cargoItem.height || cargoType?.default_height,
     cargoItem.forward_overhang || cargoType?.default_forward_overhang,
     cargoItem.back_overhang || cargoType?.default_back_overhang,
-    cargoItem.cog || cargoType?.default_cog,
+    cargoItem.cog ?? cargoType?.default_cog,
     cargoItem.x_start_position,
     cargoItem.y_start_position,
     cargoItem.status || 'inventory',

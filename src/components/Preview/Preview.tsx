@@ -10,7 +10,7 @@ import {
   calculateAdditionalWeightsMAC,
   getEmptyAircraftMACIndex,
   calculateAircraftCG,
-  calculateLoadmastersIndex,
+  calculateCrewIndex,
   calculateBaseWeight,
   calculateTotalFuelWeight,
   calculateCargoWeight,
@@ -22,7 +22,9 @@ import {
   calculateFoodIndex,
   calculateSafetyGearIndex,
   calculateEtcIndex,
+  WEIGHT_STATIONS,
 } from '../../services/mac';
+import CrewWeightRow from '../MissionSettings/CrewWeightRow';
 import { MACGraph, AREAGraph } from '../Graphs';
 import { Images } from '../../assets';
 
@@ -45,7 +47,6 @@ interface CalculatedValues {
   fuelMACIndex: number;
   additionalWeightsMACIndex: number;
   emptyAircraftMACIndex: number;
-  loadmastersIndex: number;
   totalIndex: number;
   aircraftCG: number;
 }
@@ -97,7 +98,6 @@ const Preview = ({
           calculateCargoMACIndex(missionId).catch(() => 0),
           calculateFuelMAC(missionId).catch(() => 0),
           calculateAdditionalWeightsMAC(missionId).catch(() => 0),
-          calculateLoadmastersIndex(missionId).catch(() => 0),
           calculateTotalIndex(missionId).catch(() => 0),
         ]);
 
@@ -106,7 +106,7 @@ const Preview = ({
         const [
           macPercent, totalWeight, zeroFuelWeight, baseWeight,
           totalFuelWeight, cargoWeight, cargoMACIndex, fuelMACIndex,
-          additionalWeightsMACIndex, loadmastersIndex, totalIndex,
+          additionalWeightsMACIndex, totalIndex,
         ] = results;
 
         let emptyAircraftMACIndex = 0;
@@ -124,7 +124,7 @@ const Preview = ({
         setCalculatedValues({
           macPercent, totalWeight, zeroFuelWeight, baseWeight, totalFuelWeight,
           cargoWeight, cargoMACIndex, fuelMACIndex, additionalWeightsMACIndex,
-          emptyAircraftMACIndex, loadmastersIndex, totalIndex, aircraftCG,
+          emptyAircraftMACIndex, totalIndex, aircraftCG,
         });
       } catch (error) {
         console.warn('Failed to fetch calculations:', error);
@@ -150,24 +150,22 @@ const Preview = ({
 
   // Calculate individual indices for each item type
   const emptyIdx = cv?.emptyAircraftMACIndex ?? 0;
-  const configIdx = calculateConfigurationIndex(missionSettings?.configurationWeights ?? 0);
+  const configIdx = calculateConfigurationIndex(missionSettings?.configurationWeights ?? 0, missionSettings?.configurationIndex);
   const crewGearIdx = calculateCrewGearIndex(missionSettings?.crewGearWeight ?? 0);
   const foodIdx = calculateFoodIndex(missionSettings?.foodWeight ?? 0);
   const safetyGearIdx = calculateSafetyGearIndex(missionSettings?.safetyGearWeight ?? 0);
-  const etcIdx = calculateEtcIndex(missionSettings?.etcWeight ?? 0);
-  const loadmastersIdx = cv?.loadmastersIndex ?? 0;
+  const etcIdx = calculateEtcIndex(missionSettings?.etcWeight ?? 0, missionSettings?.etcIndex);
+  const loadmastersIdx = calculateCrewIndex(missionSettings?.loadmasters ?? 0, missionSettings?.loadmastersFs ?? 0);
+  const cockpitIdx = calculateCrewIndex(missionSettings?.cockpit ?? 0, missionSettings?.cockpitFs ?? 0);
   const fuelIdx = cv?.fuelMACIndex ?? 0;
   const cargoIdx = cv?.cargoMACIndex ?? 0;
 
-  // Calculate base index (sum of all base weight indices)
-  const baseIdx = emptyIdx + configIdx + crewGearIdx + foodIdx + safetyGearIdx + etcIdx + loadmastersIdx;
-
   // Cumulative totals (running total as each row is added)
-  // Order: Empty -> Config -> Loadmasters -> Crew Gear -> Food -> Safety Gear -> ETC -> Base -> Fuel
   let cumulative = 0;
   const emptyCum = (cumulative += emptyIdx);
   const configCum = (cumulative += configIdx);
   const loadmastersCum = (cumulative += loadmastersIdx);
+  const cockpitCum = (cumulative += cockpitIdx);
   const crewGearCum = (cumulative += crewGearIdx);
   const foodCum = (cumulative += foodIdx);
   const safetyGearCum = (cumulative += safetyGearIdx);
@@ -193,7 +191,7 @@ const Preview = ({
                     <Text style={styles.weightHeaderText}>Item</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colFs]}>
-                    <Text style={styles.weightHeaderText} />
+                    <Text style={styles.weightHeaderText}>FS</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colWeight]}>
                     <Text style={styles.weightHeaderText}>Weight(lb)</Text>
@@ -211,7 +209,7 @@ const Preview = ({
 
                 <View style={styles.weightRow}>
                   <View style={[styles.weightCell, styles.colName]}>
-                    <Text style={styles.weightText}>Empty Aircraft</Text>
+                    <Text style={styles.weightText}>Empty Weight</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
                     <Text style={styles.weightTextCenter} />
@@ -233,7 +231,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Configuration</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.configuration.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.configurationWeights)}</Text>
@@ -247,31 +245,25 @@ const Preview = ({
                   <View style={[styles.weightCellLast, styles.colAction]} />
                 </View>
 
-                <View style={styles.weightRow}>
-                  <View style={[styles.weightCell, styles.colName]}>
-                    <Text style={styles.weightText}>Loadmasters ({missionSettings?.loadmasters || 0})</Text>
-                  </View>
-                  <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
-                  </View>
-                  <View style={[styles.weightCell, styles.colWeight]}>
-                    <Text style={styles.weightTextCenter}>{fmt((missionSettings?.loadmasters || 0) * 170)}</Text>
-                  </View>
-                  <View style={[styles.weightCell, styles.colIndex]}>
-                    <Text style={styles.weightTextCenter}>{fmt(loadmastersIdx)}</Text>
-                  </View>
-                  <View style={[styles.weightCell, styles.colCum]}>
-                    <Text style={styles.weightTextCenter}>{fmt(loadmastersCum)}</Text>
-                  </View>
-                  <View style={[styles.weightCellLast, styles.colAction]} />
-                </View>
+                <CrewWeightRow
+                  name="Loadmasters"
+                  count={missionSettings?.loadmasters ?? 0}
+                  fs={missionSettings?.loadmastersFs ?? 0}
+                  cumulative={loadmastersCum}
+                />
+                <CrewWeightRow
+                  name="Cockpit"
+                  count={missionSettings?.cockpit ?? 0}
+                  fs={missionSettings?.cockpitFs ?? 0}
+                  cumulative={cockpitCum}
+                />
 
                 <View style={styles.weightRow}>
                   <View style={[styles.weightCell, styles.colName]}>
                     <Text style={styles.weightText}>Crew Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.crewGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.crewGearWeight)}</Text>
@@ -290,7 +282,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Food</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.food.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.foodWeight)}</Text>
@@ -309,7 +301,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Safety Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.safetyGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.safetyGearWeight)}</Text>
@@ -328,7 +320,7 @@ const Preview = ({
                     <Text style={styles.weightText}>ETC</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.etc.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.etcWeight)}</Text>
@@ -344,7 +336,7 @@ const Preview = ({
 
                 <View style={[styles.weightRow, styles.weightRowHighlight]}>
                   <View style={[styles.weightCell, styles.colName]}>
-                    <Text style={styles.weightTextBold}>Base Weight</Text>
+                    <Text style={styles.weightTextBold}>Basic Weight</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
                     <Text style={styles.weightTextCenter} />
@@ -353,7 +345,7 @@ const Preview = ({
                     <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(cv?.baseWeight)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colIndex]}>
-                    <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseIdx)}</Text>
+                    <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseCum)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colCum]}>
                     <Text style={[styles.weightTextCenter, { fontWeight: 'bold' }]}>{fmt(baseCum)}</Text>
@@ -462,7 +454,7 @@ const Preview = ({
                 {/* Total Weight Summary */}
                 <View style={[styles.cargoRow, styles.weightRowHighlight]}>
                   <View style={[styles.cargoCell, styles.colName]}>
-                    <Text style={styles.weightTextBold}>Total Weight</Text>
+                    <Text style={styles.weightTextBold}>Takeoff Weight</Text>
                   </View>
                   <View style={[styles.cargoCell, styles.colFs]}>
                     <Text style={styles.cargoText}>-</Text>
@@ -474,6 +466,7 @@ const Preview = ({
                     <Text style={styles.cargoText}>-</Text>
                   </View>
                   <View style={[styles.cargoCell, styles.colCum]}>
+                    <Text style={styles.weightTextBold}>Total Index</Text>
                     <Text style={styles.weightTextBold}>{fmt(cargoCum)}</Text>
                   </View>
                   <View style={[styles.cargoCellLast, styles.colAction]} />
@@ -572,7 +565,7 @@ const Preview = ({
                 </View>
               </View>
               <View style={styles.formRow}>
-                <Text style={styles.formLabel}>Fuel Pods</Text>
+                <Text style={styles.formLabel}>AR Pods</Text>
                 <Text style={styles.weightText}>{missionSettings?.fuelPods ? 'Yes' : 'No'}</Text>
               </View>
             </View>

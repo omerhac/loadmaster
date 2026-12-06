@@ -203,8 +203,11 @@ export const styles = StyleSheet.create({
   // Column widths for cargo table
   colName: { flex: 1.8 },
   colFs: { flex: 0.8 },
+  crewNameCell: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  crewName: { flex: 1 },
+  crewCount: { width: 40 },
   colCum: { flex: 1 },
-  colAction: { width: 26 },
+  colAction: { width: 40 },
   // Fuel distribution table
   fuelTable: {
     borderWidth: 0,

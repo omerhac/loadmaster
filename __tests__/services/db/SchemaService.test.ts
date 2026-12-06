@@ -44,7 +44,7 @@ describe('SchemaService Integration Tests', () => {
     const schemas = getSchemaDefinitions();
 
     // Check if all expected schemas are returned
-    expect(schemas.length).toBe(8);
+    expect(schemas.length).toBe(9);
 
     // Check for specific table names
     const tableNames = schemas.map(schema => schema.tableName);
@@ -56,6 +56,24 @@ describe('SchemaService Integration Tests', () => {
     expect(tableNames).toContain('compartment');
     expect(tableNames).toContain('load_constraints');
     expect(tableNames).toContain('allowed_mac_constraints');
+    expect(tableNames).toContain('planning_preset');
+  });
+
+  it('migrates existing missions without replacing their data', async () => {
+    await testDb.initializeSchema("CREATE TABLE mission (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO mission VALUES (5, 'Existing mission');");
+
+    await initializeLoadmasterDatabase(testDb);
+    await initializeLoadmasterDatabase(testDb);
+
+    const missions = await testDb.executeQuery('SELECT id, name, cockpit, cockpit_fs, configuration_index, etc_index FROM mission;');
+    expect(missions.results[0].data).toEqual({
+      id: 5,
+      name: 'Existing mission',
+      cockpit: 0,
+      cockpit_fs: 0,
+      configuration_index: null,
+      etc_index: null,
+    });
   });
 
   it('should initialize the database with all tables', async () => {

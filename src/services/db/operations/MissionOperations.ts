@@ -16,9 +16,10 @@ export async function createMission(mission: Mission): Promise<DatabaseResponse>
       name, created_date, modified_date, loadmasters, loadmasters_fs,
       configuration_weights, crew_gear_weight, food_weight,
       safety_gear_weight, etc_weight, outboard_fuel, inboard_fuel,
-      fuselage_fuel, auxiliary_fuel, external_fuel, aircraft_id, aircraft_empty_weight
+      fuselage_fuel, auxiliary_fuel, external_fuel, aircraft_id, aircraft_empty_weight,
+      cockpit, cockpit_fs, configuration_index, etc_index
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
   `;
   return db.executeQuery(sql, [
     mission.name,
@@ -38,6 +39,10 @@ export async function createMission(mission: Mission): Promise<DatabaseResponse>
     mission.external_fuel,
     mission.aircraft_id,
     mission.aircraft_empty_weight,
+    mission.cockpit ?? 0,
+    mission.cockpit_fs ?? 0,
+    mission.configuration_index ?? null,
+    mission.etc_index ?? null,
   ]);
 }
 
@@ -80,7 +85,8 @@ export async function updateMission(mission: Mission): Promise<DatabaseResponse>
         loadmasters = ?, loadmasters_fs = ?, configuration_weights = ?,
         crew_gear_weight = ?, food_weight = ?, safety_gear_weight = ?,
         etc_weight = ?, outboard_fuel = ?, inboard_fuel = ?,
-        fuselage_fuel = ?, auxiliary_fuel = ?, external_fuel = ?, aircraft_id = ?, aircraft_empty_weight = ?
+        fuselage_fuel = ?, auxiliary_fuel = ?, external_fuel = ?, aircraft_id = ?, aircraft_empty_weight = ?,
+        cockpit = ?, cockpit_fs = ?, configuration_index = ?, etc_index = ?
     WHERE id = ?;
   `;
   return db.executeQuery(sql, [
@@ -100,6 +106,10 @@ export async function updateMission(mission: Mission): Promise<DatabaseResponse>
     mission.external_fuel,
     mission.aircraft_id,
     mission.aircraft_empty_weight,
+    mission.cockpit ?? 0,
+    mission.cockpit_fs ?? 0,
+    mission.configuration_index ?? null,
+    mission.etc_index ?? null,
     mission.id,
   ]);
 }

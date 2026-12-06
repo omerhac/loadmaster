@@ -13,6 +13,7 @@ import {
   getAircraftById,
 } from '../db/operations';
 import { DEFAULT_LOADMASTER_WEIGHT, TAXI_FUEL_WEIGHT } from '../../constants';
+import { FuelDistribution } from '../../types';
 
 /**
  * Calculates the total weight of loadmasters
@@ -21,6 +22,14 @@ import { DEFAULT_LOADMASTER_WEIGHT, TAXI_FUEL_WEIGHT } from '../../constants';
  */
 export function calculateLoadmastersWeight(loadmastersCount: number): number {
   return loadmastersCount * DEFAULT_LOADMASTER_WEIGHT;
+}
+
+export function calculateCrewIndex(count: number, fs: number): number {
+  return (fs - MAC_REFERENCE) * calculateLoadmastersWeight(count) / MAC_DIVISOR;
+}
+
+export function calculateCrewFs(count: number, index: number): number | undefined {
+  return count > 0 ? MAC_REFERENCE + index * MAC_DIVISOR / calculateLoadmastersWeight(count) : undefined;
 }
 
 /**
@@ -39,10 +48,7 @@ export async function calculateLoadmastersIndex(missionId: number): Promise<numb
     throw new Error(`Mission data is undefined for mission ID ${missionId}`);
   }
 
-  const loadmastersWeight = calculateLoadmastersWeight(mission.loadmasters);
-  const loadmastersIndex = (mission.loadmasters_fs - 533.46) * loadmastersWeight / 50000;
-
-  return loadmastersIndex;
+  return calculateCrewIndex(mission.loadmasters, mission.loadmasters_fs);
 }
 
 /**
@@ -75,14 +81,13 @@ export async function calculateMACPercent(missionId: number): Promise<number> {
   // 3. Calculate aircraft CG
   const cg = await calculateAircraftCG(missionId, totalMACIndex);
 
-  // 4. Calculate MAC percentage using constants
-  // NOTE: These constants may need to be calibrated based on actual aircraft specifications
+  return calculateMACPercentFromCG(cg);
+}
+
+export function calculateMACPercentFromCG(cg: number): number {
   const MAC_DATUM = 487.4; // MAC datum station
   const MAC_LENGTH = 164.5; // MAC length
-
-  const macPercent = (cg - MAC_DATUM) * 100 / MAC_LENGTH;
-
-  return macPercent;
+  return (cg - MAC_DATUM) * 100 / MAC_LENGTH;
 }
 
 /**
@@ -119,11 +124,11 @@ export async function calculateMACIndex(cargoItemId: number): Promise<number> {
  */
 export async function calculateAircraftCG(missionId: number, totalIndex: number): Promise<number> {
   const totalWeight = await calculateTotalAircraftWeight(missionId);
+  return calculateAircraftCGFromTotals(totalWeight, totalIndex);
+}
 
-  // 3. Calculate CG using the exact formula from the spec
-  const cg = (totalIndex - 100) * 50000 / totalWeight + 533.46;
-
-  return cg;
+export function calculateAircraftCGFromTotals(totalWeight: number, totalIndex: number): number {
+  return (totalIndex - 100) * MAC_DIVISOR / totalWeight + MAC_REFERENCE;
 }
 
 // Standard fuselage stations for different weight types
@@ -136,13 +141,21 @@ const ETC_STATION = 580.54;
 const MAC_REFERENCE = 533.46;
 const MAC_DIVISOR = 50000;
 
+export const WEIGHT_STATIONS = {
+  configuration: CONFIG_STATION,
+  crewGear: CREW_GEAR_STATION,
+  food: FOOD_STATION,
+  safetyGear: SAFETY_GEAR_STATION,
+  etc: ETC_STATION,
+} as const;
+
 /**
  * Calculates the MAC index for configuration weights
  * @param weight - The configuration weight in pounds
  * @returns The MAC index contribution
  */
-export function calculateConfigurationIndex(weight: number): number {
-  return (CONFIG_STATION - MAC_REFERENCE) * weight / MAC_DIVISOR;
+export function calculateConfigurationIndex(weight: number, override?: number | null): number {
+  return override ?? (CONFIG_STATION - MAC_REFERENCE) * weight / MAC_DIVISOR;
 }
 
 /**
@@ -177,8 +190,8 @@ export function calculateSafetyGearIndex(weight: number): number {
  * @param weight - The ETC weight in pounds
  * @returns The MAC index contribution
  */
-export function calculateEtcIndex(weight: number): number {
-  return (ETC_STATION - MAC_REFERENCE) * weight / MAC_DIVISOR;
+export function calculateEtcIndex(weight: number, override?: number | null): number {
+  return override ?? (ETC_STATION - MAC_REFERENCE) * weight / MAC_DIVISOR;
 }
 
 /**
@@ -201,12 +214,11 @@ export async function calculateAdditionalWeightsMACIndex(missionId: number): Pro
   // 2. Calculate MAC index contributions for each weight type
   let totalAdditionalMAC = 0;
 
-  // Loadmasters index - use the dedicated function
-  const loadmastersIndex = await calculateLoadmastersIndex(missionId);
-  totalAdditionalMAC += loadmastersIndex;
+  totalAdditionalMAC += calculateCrewIndex(mission.loadmasters, mission.loadmasters_fs);
+  totalAdditionalMAC += calculateCrewIndex(mission.cockpit ?? 0, mission.cockpit_fs ?? 0);
 
   // Configuration weights
-  totalAdditionalMAC += calculateConfigurationIndex(mission.configuration_weights);
+  totalAdditionalMAC += calculateConfigurationIndex(mission.configuration_weights, mission.configuration_index);
 
   // Crew gear weight
   totalAdditionalMAC += calculateCrewGearIndex(mission.crew_gear_weight);
@@ -218,7 +230,7 @@ export async function calculateAdditionalWeightsMACIndex(missionId: number): Pro
   totalAdditionalMAC += calculateSafetyGearIndex(mission.safety_gear_weight);
 
   // ETC weight
-  totalAdditionalMAC += calculateEtcIndex(mission.etc_weight);
+  totalAdditionalMAC += calculateEtcIndex(mission.etc_weight, mission.etc_index);
 
   return totalAdditionalMAC;
 }
@@ -270,9 +282,9 @@ export async function calculateTotalAircraftWeight(missionId: number): Promise<n
                          mission.external_fuel - TAXI_FUEL_WEIGHT;
 
   // 6. Sum all weights to get gross weight
-  const loadmastersWeight = calculateLoadmastersWeight(mission.loadmasters);
+  const crewWeight = calculateLoadmastersWeight(mission.loadmasters + (mission.cockpit ?? 0));
   const grossWeight = aircraft.empty_weight +
-                      loadmastersWeight +
+                      crewWeight +
                       mission.configuration_weights +
                       mission.crew_gear_weight +
                       mission.food_weight +
@@ -301,17 +313,19 @@ export async function calculateFuelMAC(missionId: number): Promise<number> {
     throw new Error(`Mission data is undefined for mission ID ${missionId}`);
   }
 
-  // 2. Calculate MAC contributions using the provided formulas
-  const outboardMAC = (545 - 533.46) * mission.outboard_fuel / 50000;
-  const inboardMAC = (554 - 533.46) * mission.inboard_fuel / 50000;
-  const auxiliaryMAC = (557 - 533.46) * mission.auxiliary_fuel / 50000;
-  const externalMAC = (552 - 533.46) * mission.external_fuel / 50000;
-  const fuselageMAC = (545 - 533.46) * mission.fuselage_fuel / 50000;
+  return calculateFuelIndex({
+    outbd: mission.outboard_fuel,
+    inbd: mission.inboard_fuel,
+    aux: mission.auxiliary_fuel,
+    ext: mission.external_fuel,
+    fuselage: mission.fuselage_fuel,
+  });
+}
 
-  // 3. Sum all fuel MAC contributions
-  const totalFuelMAC = outboardMAC + inboardMAC + auxiliaryMAC + externalMAC + fuselageMAC;
-
-  return totalFuelMAC;
+export function calculateFuelIndex(fuel: FuelDistribution): number {
+  return ((545 - MAC_REFERENCE) * fuel.outbd + (554 - MAC_REFERENCE) * fuel.inbd +
+    (557 - MAC_REFERENCE) * fuel.aux + (552 - MAC_REFERENCE) * fuel.ext +
+    (545 - MAC_REFERENCE) * fuel.fuselage) / MAC_DIVISOR;
 }
 
 /**
@@ -365,10 +379,10 @@ export async function calculateBaseWeight(missionId: number): Promise<number> {
     throw new Error(`Aircraft data is undefined for ID ${mission.aircraft_id}`);
   }
 
-  const loadmastersWeight = calculateLoadmastersWeight(mission.loadmasters);
+  const crewWeight = calculateLoadmastersWeight(mission.loadmasters + (mission.cockpit ?? 0));
   const baseWeight = aircraft.empty_weight +
                     mission.configuration_weights +
-                    loadmastersWeight +
+                    crewWeight +
                     mission.crew_gear_weight +
                     mission.food_weight +
                     mission.safety_gear_weight +
