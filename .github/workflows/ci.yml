@@ -54,7 +54,7 @@ jobs:
     # Build for iPad with landscape orientation
     - name: Build iOS for iPad
       run: |
-        xcodebuild -workspace ios/loadmaster.xcworkspace -scheme loadmaster -configuration Release -destination 'platform=iOS Simulator,name=iPad (10th generation)' -derivedDataPath ios/build
+        xcodebuild -workspace ios/loadmaster.xcworkspace -scheme loadmaster -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build
     
     - name: Upload iOS build artifact
       uses: actions/upload-artifact@main
