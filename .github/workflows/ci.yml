@@ -63,7 +63,7 @@ jobs:
         path: ios/build/Build/Products/Release-iphonesimulator/*.app
         
   build-and-test-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     environment: loadmaster
     env:
       LOADMASTER_ENCODED_CERTIFICATE: ${{ secrets.LOADMASTER_ENCODED_CERTIFICATE }}
