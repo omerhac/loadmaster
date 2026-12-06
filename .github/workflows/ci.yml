@@ -87,7 +87,7 @@ jobs:
       shell: powershell
       run: |
         Set-ExecutionPolicy Unrestricted -Scope Process -Force
-        Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/rnw-vs2022-deps.ps1' -OutFile rnw-deps.ps1
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/microsoft/react-native-windows/0.79-stable/vnext/Scripts/rnw-dependencies.ps1' -OutFile rnw-deps.ps1
         .\\rnw-deps.ps1 -Install -NoPrompt
 
     - name: Cache Windows build
