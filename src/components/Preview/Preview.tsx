@@ -22,6 +22,7 @@ import {
   calculateFoodIndex,
   calculateSafetyGearIndex,
   calculateEtcIndex,
+  WEIGHT_STATIONS,
 } from '../../services/mac';
 import CrewWeightRow from '../MissionSettings/CrewWeightRow';
 import { MACGraph, AREAGraph } from '../Graphs';
@@ -190,7 +191,7 @@ const Preview = ({
                     <Text style={styles.weightHeaderText}>Item</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colFs]}>
-                    <Text style={styles.weightHeaderText} />
+                    <Text style={styles.weightHeaderText}>FS</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colWeight]}>
                     <Text style={styles.weightHeaderText}>Weight(lb)</Text>
@@ -230,7 +231,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Configuration</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.configuration.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.configurationWeights)}</Text>
@@ -262,7 +263,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Crew Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.crewGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.crewGearWeight)}</Text>
@@ -281,7 +282,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Food</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.food.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.foodWeight)}</Text>
@@ -300,7 +301,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Safety Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.safetyGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.safetyGearWeight)}</Text>
@@ -319,7 +320,7 @@ const Preview = ({
                     <Text style={styles.weightText}>ETC</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.etc.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.etcWeight)}</Text>

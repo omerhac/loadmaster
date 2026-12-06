@@ -141,6 +141,14 @@ const ETC_STATION = 580.54;
 const MAC_REFERENCE = 533.46;
 const MAC_DIVISOR = 50000;
 
+export const WEIGHT_STATIONS = {
+  configuration: CONFIG_STATION,
+  crewGear: CREW_GEAR_STATION,
+  food: FOOD_STATION,
+  safetyGear: SAFETY_GEAR_STATION,
+  etc: ETC_STATION,
+} as const;
+
 /**
  * Calculates the MAC index for configuration weights
  * @param weight - The configuration weight in pounds

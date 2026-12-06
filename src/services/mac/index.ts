@@ -28,6 +28,7 @@ export {
   calculateFoodIndex,
   calculateSafetyGearIndex,
   calculateEtcIndex,
+  WEIGHT_STATIONS,
 } from './MacCalculationService';
 
 /**

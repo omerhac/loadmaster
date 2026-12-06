@@ -21,6 +21,7 @@ import {
   calculateFoodIndex,
   calculateSafetyGearIndex,
   calculateEtcIndex,
+  WEIGHT_STATIONS,
 } from '../../services/mac';
 import {
   DEFAULT_SAFETY_GEAR_WEIGHT,
@@ -255,7 +256,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightHeaderText}>Item</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colFs]}>
-                    <Text style={styles.weightHeaderText} />
+                    <Text style={styles.weightHeaderText}>FS</Text>
                   </View>
                   <View style={[styles.weightHeaderCell, styles.colWeight]}>
                     <Text style={styles.weightHeaderText}>Weight(lb)</Text>
@@ -267,7 +268,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightHeaderText}>Cumulative</Text>
                   </View>
                   <View style={[styles.weightHeaderCellLast, styles.colAction]}>
-                    <Text style={styles.weightHeaderText} />
+                    <Text style={styles.weightHeaderText}>Preset</Text>
                   </View>
                 </View>
 
@@ -300,7 +301,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Configuration</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.configuration.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <PlanningNumberCell
@@ -354,7 +355,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Crew Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.crewGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <TextInput
@@ -378,7 +379,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Food</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.food.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <TextInput
@@ -402,7 +403,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Safety Gear</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.safetyGear.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <TextInput
@@ -426,7 +427,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>ETC</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter} />
+                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.etc.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <PlanningNumberCell

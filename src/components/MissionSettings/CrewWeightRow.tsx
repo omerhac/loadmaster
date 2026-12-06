@@ -20,13 +20,14 @@ export default function CrewWeightRow({
   const index = calculateCrewIndex(count, fs);
   return (
     <View style={styles.weightRow}>
-      <View style={[styles.weightCell, styles.colName]}>
-        {onCountChange ? (
-          <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
-            <Text style={styles.weightText}>{name}</Text>
-            <PlanningNumberCell label={`${name} count`} value={count} onChange={onCountChange} />
-          </View>
-        ) : <Text style={styles.weightText}>{name} ({count})</Text>}
+      <View style={[styles.weightCell, styles.colName, styles.crewNameCell]}>
+        <Text style={[styles.weightText, styles.crewName]}>{name}</Text>
+        <Text style={styles.weightText}>count:</Text>
+        <View style={styles.crewCount}>
+          {onCountChange
+            ? <PlanningNumberCell label={`${name} count`} value={count} onChange={onCountChange} />
+            : <Text style={styles.weightTextCenter}>{count}</Text>}
+        </View>
       </View>
       <View style={[styles.weightCell, styles.colFs]}>
         {onFsChange
