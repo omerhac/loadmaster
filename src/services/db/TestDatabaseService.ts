@@ -157,9 +157,7 @@ export class TestDatabaseService implements DatabaseInterface {
     try {
       const stmt = this.db.prepare(sql);
 
-      // Handle different query types
-      if (sql.trim().toLowerCase().startsWith('select')) {
-        // For SELECT queries, return all results
+      if (stmt.reader) {
         const rows = stmt.all(...params);
         return {
           results: rows.map(row => ({ data: row })),

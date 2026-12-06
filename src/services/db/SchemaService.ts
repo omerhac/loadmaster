@@ -19,7 +19,7 @@ export async function initializeLoadmasterDatabase(provided_db: TestDatabaseServ
   const db = provided_db ?? await DatabaseFactory.getDatabase();
   await db.initializeSchema(generateSchemaSQL());
 
-  const columns = await db.executeQuery("SELECT name FROM pragma_table_info('mission');");
+  const columns = await db.executeQuery('PRAGMA table_info(mission);');
   if (columns.error) { throw new Error(columns.error.message); }
   const existing = new Set(columns.results.map(result => result.data?.name));
   for (const [name, definition] of Object.entries(MISSION_PLANNING_COLUMNS)) {
