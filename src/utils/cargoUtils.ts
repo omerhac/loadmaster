@@ -1,5 +1,9 @@
 import { CargoItem, Position } from '../types';
 
+export function getCargoCenterOfGravity(length: number, manualCog?: number): number {
+  return manualCog === undefined ? length / 2 : Math.max(0, Math.min(length, manualCog));
+}
+
 /**
  * Convert fuselage station (fs) to x position
  * Formula: x_position = fs - cog
@@ -94,4 +98,3 @@ export function calculateCargoItemMACIndex(item: CargoItem): number {
 
   return macIndex;
 }
-

@@ -27,7 +27,7 @@ export async function createCargoType(cargoType: CargoType): Promise<DatabaseRes
     cargoType.default_height,
     cargoType.default_forward_overhang,
     cargoType.default_back_overhang,
-    cargoType.default_cog || cargoType.default_length / 2,
+    cargoType.default_cog ?? cargoType.default_length / 2,
     cargoType.type,
   ]);
 }
@@ -81,7 +81,7 @@ export async function updateCargoType(cargoType: CargoType): Promise<DatabaseRes
     cargoType.default_height,
     cargoType.default_forward_overhang,
     cargoType.default_back_overhang,
-    cargoType?.default_cog || cargoType.default_length / 2,
+    cargoType.default_cog ?? cargoType.default_length / 2,
     cargoType.type,
     cargoType.id,
   ]);

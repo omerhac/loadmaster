@@ -53,6 +53,7 @@ export type MissionSettings = {
     etc: number;
     etcFs: number;
     cockpit: number;
+    cockpitFs?: number;
     safetyGearWeight: number;
     fuelPods: boolean;
     fuelDistribution: FuelDistribution;
@@ -62,4 +63,6 @@ export type MissionSettings = {
     etcWeight: number;
     foodWeight: number;
     configurationWeights: number;
+    configurationIndex?: number;
+    etcIndex?: number;
 }

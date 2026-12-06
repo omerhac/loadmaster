@@ -12,6 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import {CargoItem} from '../../types';
+import {getCargoCenterOfGravity} from '../../utils/cargoUtils';
 import {styles} from './AddCargoItemModal.styles';
 import PlatformSlider from '../shared/PlatformSlider';
 import ColorPicker, {CARGO_COLORS} from './ColorPicker';
@@ -89,16 +90,8 @@ const AddCargoItemModal = ({
     }
   }, [initialItem]);
 
-  // Auto-set CG when length changes and CG is empty (simplified, no loop)
-  useEffect(() => {
-    const lengthValue = parseFloat(formData.length || '0');
-    if (lengthValue > 0 && formData.cog === '') {
-      setFormData(prev => ({
-        ...prev,
-        cog: (lengthValue / 2).toFixed(1),
-      }));
-    }
-  }, [formData.length, formData.cog]);
+  const length = Math.max(0, parseFloat(formData.length) || 0);
+  const cog = getCargoCenterOfGravity(length, formData.cog === '' ? undefined : parseFloat(formData.cog));
 
   // Validation
   const isDataValid =
@@ -113,9 +106,6 @@ const AddCargoItemModal = ({
       return;
     }
 
-    const cogValue = parseFloat(formData.cog || '0');
-    const lengthValue = parseFloat(formData.length);
-
     const itemToSave: CargoItem = {
       id: initialItem?.id || '',
       name: formData.name,
@@ -124,7 +114,7 @@ const AddCargoItemModal = ({
       width: parseFloat(formData.width),
       height: parseFloat(formData.height),
       weight: parseFloat(formData.weight),
-      cog: cogValue > 0 ? cogValue : lengthValue / 2,
+      cog,
       fs: initialItem?.fs ?? 0,
       dock: initialItem?.dock ?? 'CG',
       status: initialItem?.status || 'inventory',
@@ -133,7 +123,7 @@ const AddCargoItemModal = ({
     };
 
     onSave(itemToSave);
-  }, [formData, initialItem, isDataValid, onSave]);
+  }, [cog, formData, initialItem, isDataValid, onSave]);
 
   const handleLoadPreset = useCallback((preset: CargoItem) => {
     setFormData({
@@ -351,18 +341,14 @@ const AddCargoItemModal = ({
                   <Text style={styles.labelSmall}>CG (inches from front)</Text>
                   <PlatformSlider
                     minimumValue={0}
-                    maximumValue={
-                      parseFloat(formData.length || '0') > 0
-                        ? parseFloat(formData.length)
-                        : 1
-                    }
+                    maximumValue={length || 1}
                     step={0.1}
-                    value={parseFloat(formData.cog || '0')}
+                    value={cog}
                     onValueChange={handleSliderChange}
                     minimumTrackTintColor="#0066cc"
                     maximumTrackTintColor="#d3d3d3"
                     thumbTintColor="#0066cc"
-                    disabled={parseFloat(formData.length || '0') <= 0}
+                    disabled={length <= 0}
                     showValue={true}
                     multiline={true}
                   />
