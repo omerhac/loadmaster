@@ -1,11 +1,12 @@
 import React, {act} from 'react';
-import {Text, TouchableOpacity} from 'react-native';
+import {Text, TextInput, TouchableOpacity} from 'react-native';
 import {Host, Portal} from 'react-native-portalize';
 import {create, ReactTestRenderer} from 'react-test-renderer';
 import PlanningPresets from '../../../src/components/MissionSettings/PlanningPresets';
 import {
   listPlanningPresets,
   PlanningPreset,
+  savePlanningPreset,
 } from '../../../src/services/db/operations/PlanningPresetOperations';
 
 jest.mock('react-native', () => ({
@@ -20,6 +21,7 @@ jest.mock(
   '../../../src/services/db/operations/PlanningPresetOperations',
   () => ({
     listPlanningPresets: jest.fn(),
+    savePlanningPreset: jest.fn(),
   }),
 );
 
@@ -98,4 +100,63 @@ describe('PlanningPresets', () => {
       expect(root.findAllByType(Portal)).toHaveLength(0);
     },
   );
+
+  it('saves the latest native text and displayed index, then remounts an empty name field', async () => {
+    listPresets.mockResolvedValue([]);
+    await act(async () => {
+      renderer = create(
+        <Host>
+          <PlanningPresets
+            kind="etc"
+            label="ETC"
+            weight={637}
+            index={0.5997991999999991}
+            onApply={jest.fn()}
+          />
+        </Host>,
+      );
+    });
+    const root = renderer!.root;
+    await act(async () => {
+      root.findByType(TouchableOpacity).props.onPress();
+    });
+    const input = root.findByType(TextInput);
+    const findSaveButton = () =>
+      root
+        .findAllByType(TouchableOpacity)
+        .find(button =>
+          button
+            .findAllByType(Text)
+            .some(
+              text => text.props.children === 'Save current weight and index',
+            ),
+        )!;
+
+    expect(input.props.value).toBeUndefined();
+    act(() => {
+      input.props.onChangeText('Etc On');
+    });
+    expect(findSaveButton().props.disabled).toBe(false);
+    act(() => {
+      input.props.onChangeText('');
+    });
+    expect(findSaveButton().props.disabled).toBe(true);
+    act(() => {
+      input.props.onChangeText('Etc On');
+    });
+    await act(async () => {
+      input.props.onChangeText('Etc One');
+      findSaveButton().props.onPress();
+    });
+
+    expect(savePlanningPreset).toHaveBeenCalledWith('etc', {
+      name: 'Etc One',
+      weight: 637,
+      index: 0.6,
+    });
+    const clearedInput = root.findByType(TextInput);
+    expect(clearedInput).not.toBe(input);
+    expect(clearedInput.props.defaultValue).toBe('');
+    expect(findSaveButton().props.disabled).toBe(true);
+  });
 });

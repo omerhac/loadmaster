@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -34,12 +34,18 @@ export default function PlanningPresets({
 }: PlanningPresetsProps): React.JSX.Element {
   const [isOpen, setIsOpen] = useState(false);
   const [presets, setPresets] = useState<PlanningPreset[]>([]);
-  const [name, setName] = useState('');
+  const nameRef = useRef('');
+  const [hasName, setHasName] = useState(false);
+  const [nameInputKey, setNameInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const updateName = (name: string) => {
+    nameRef.current = name;
+    setHasName(name.trim().length > 0);
+  };
   const close = () => {
     setIsOpen(false);
-    setName('');
+    updateName('');
   };
 
   const run = async (operation?: () => Promise<void>) => {
@@ -57,6 +63,22 @@ export default function PlanningPresets({
     } finally {
       setBusy(false);
     }
+  };
+
+  const save = () => {
+    const name = nameRef.current.trim();
+    if (!name) {
+      return;
+    }
+    run(async () => {
+      await savePlanningPreset(kind, {
+        name,
+        weight,
+        index: Number(index.toFixed(2)),
+      });
+      updateName('');
+      setNameInputKey(key => key + 1);
+    });
   };
 
   return (
@@ -121,25 +143,18 @@ export default function PlanningPresets({
                 ))}
               </ScrollView>
               <TextInput
+                key={nameInputKey}
                 style={styles.input}
                 accessibilityLabel="Preset name"
                 placeholder="Preset name"
-                value={name}
-                onChangeText={setName}
+                defaultValue=""
+                editable={!busy}
+                onChangeText={updateName}
               />
               <TouchableOpacity
                 style={styles.addButton}
-                disabled={busy || !name.trim()}
-                onPress={() =>
-                  run(async () => {
-                    await savePlanningPreset(kind, {
-                      name: name.trim(),
-                      weight,
-                      index,
-                    });
-                    setName('');
-                  })
-                }>
+                disabled={busy || !hasName}
+                onPress={save}>
                 <Text style={styles.addButtonText}>
                   Save current weight and index
                 </Text>
