@@ -237,6 +237,26 @@ describe('MAC Calculation Service', () => {
       expect(macIndex).toBeCloseTo((500 - 533.46) * 1000 / 50000, 8);
     });
 
+    it('clamps a saved CG beyond the cargo length to the cargo end', async () => {
+      const result = await createCargoItem({
+        mission_id: missionId,
+        cargo_type_id: cargoTypeId,
+        name: 'Shortened Cargo',
+        weight: 1000,
+        length: 50,
+        width: 3,
+        height: 2,
+        forward_overhang: 0,
+        back_overhang: 0,
+        cog: 80,
+        x_start_position: 500,
+        y_start_position: 2,
+        status: 'onDeck',
+      });
+      const macIndex = await calculateMACIndex(result.results[0].lastInsertId as number);
+      expect(macIndex).toBeCloseTo((550 - 533.46) * 1000 / 50000, 8);
+    });
+
     it('should throw an error for non-existent cargo item', async () => {
       await expect(calculateMACIndex(99999)).rejects.toThrow('Cargo item with ID 99999 not found');
     });

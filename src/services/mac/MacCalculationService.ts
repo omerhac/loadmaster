@@ -14,6 +14,7 @@ import {
 } from '../db/operations';
 import { DEFAULT_LOADMASTER_WEIGHT, TAXI_FUEL_WEIGHT } from '../../constants';
 import { FuelDistribution } from '../../types';
+import { getCargoCenterOfGravity } from '../../utils/cargoUtils';
 
 /**
  * Calculates the total weight of loadmasters
@@ -108,7 +109,7 @@ export async function calculateMACIndex(cargoItemId: number): Promise<number> {
   }
 
   // 2. Calculate the cargo item's CG station from its saved CG
-  const centerX = cargoItem.x_start_position + (cargoItem.cog ?? cargoItem.length / 2);
+  const centerX = cargoItem.x_start_position + getCargoCenterOfGravity(cargoItem.length, cargoItem.cog);
 
   // 3. Calculate MAC index using the exact formula from the spec
   const index = (centerX - 533.46) * cargoItem.weight / 50000;

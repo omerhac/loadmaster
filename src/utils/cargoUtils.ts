@@ -90,7 +90,7 @@ export function calculateCargoItemMACIndex(item: CargoItem): number {
     return 0;
   }
 
-  const centerX = item.position.x + item.cog;
+  const centerX = item.position.x + getCargoCenterOfGravity(item.length, item.cog);
 
   // Use the same formula as MacCalculationService
   const macIndex = (centerX - 533.46) * item.weight / 50000;
