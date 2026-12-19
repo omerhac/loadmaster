@@ -3,14 +3,16 @@
  */
 
 import { SchemaDefinition } from './DatabaseTypes';
-import { DatabaseFactory } from './DatabaseService';
+import { DatabaseFactory, DatabaseInterface } from './DatabaseService';
 import { TestDatabaseService } from './TestDatabaseService';
+import { CONFIGURATION_PRESETS } from '../../data/configurationPresets';
 
 const MISSION_PLANNING_COLUMNS = {
   cockpit: 'REAL NOT NULL DEFAULT 0',
   cockpit_fs: 'REAL NOT NULL DEFAULT 0',
   configuration_index: 'REAL',
   etc_index: 'REAL',
+  configuration_fs: 'REAL',
 };
 /**
  * Creates the complete database schema for the LoadMaster application
@@ -28,6 +30,22 @@ export async function initializeLoadmasterDatabase(provided_db: TestDatabaseServ
       if (result.error) { throw new Error(result.error.message); }
     }
   }
+  await seedConfigurationPresets(db);
+}
+
+async function seedConfigurationPresets(db: DatabaseInterface): Promise<void> {
+  const version = await db.executeQuery('PRAGMA user_version;');
+  if (version.error) { throw new Error(version.error.message); }
+  if (Number(version.results[0]?.data?.user_version ?? 0) >= 1) { return; }
+  for (const preset of CONFIGURATION_PRESETS) {
+    const result = await db.executeQuery(
+      "INSERT INTO planning_preset (kind, name, weight, weight_index) VALUES ('configuration', ?, ?, ?);",
+      [preset.name, preset.weight, preset.index],
+    );
+    if (result.error) { throw new Error(result.error.message); }
+  }
+  const updated = await db.executeQuery('PRAGMA user_version = 1;');
+  if (updated.error) { throw new Error(updated.error.message); }
 }
 
 /**

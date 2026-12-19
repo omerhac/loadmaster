@@ -24,6 +24,7 @@ export {
   calculateTotalIndex,
   calculateZeroFuelWeight,
   calculateConfigurationIndex,
+  calculateConfigurationFs,
   calculateCrewGearIndex,
   calculateFoodIndex,
   calculateSafetyGearIndex,

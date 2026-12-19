@@ -27,6 +27,7 @@ export interface Mission {
   cockpit_fs?: number;
   configuration_weights: number;
   configuration_index?: number | null;
+  configuration_fs?: number | null;
   crew_gear_weight: number;
   food_weight: number;
   safety_gear_weight: number;

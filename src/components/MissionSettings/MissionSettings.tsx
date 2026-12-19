@@ -17,6 +17,7 @@ import {
   calculateCargoWeight,
   calculateCargoMACIndex,
   calculateConfigurationIndex,
+  calculateConfigurationFs,
   calculateCrewGearIndex,
   calculateFoodIndex,
   calculateSafetyGearIndex,
@@ -212,7 +213,16 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
 
   // Calculate individual indices for each item type
   const emptyIdx = Number(formData.aircraftIndex) || 0;
-  const configIdx = calculateConfigurationIndex(formData.configurationWeights ?? 0, formData.configurationIndex);
+  const configFs = formData.configurationFs ?? WEIGHT_STATIONS.configuration;
+  const configIdx = calculateConfigurationIndex(formData.configurationWeights ?? 0, formData.configurationIndex, configFs);
+  const setConfiguration = (weight: number, index?: number) => setFormData(prev => ({
+    ...prev,
+    configurationWeights: weight,
+    configurationIndex: index,
+    configurationFs: index === undefined
+      ? prev.configurationFs
+      : calculateConfigurationFs(weight, index) ?? prev.configurationFs,
+  }));
   const crewGearIdx = calculateCrewGearIndex(formData.crewGearWeight ?? 0);
   const foodIdx = calculateFoodIndex(formData.foodWeight ?? 0);
   const safetyGearIdx = calculateSafetyGearIndex(formData.safetyGearWeight ?? 0);
@@ -301,20 +311,24 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <Text style={styles.weightText}>Configuration</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.configuration.toFixed(2)}</Text>
+                    <PlanningNumberCell
+                      label="Configuration FS"
+                      value={configFs}
+                      onChange={(fs) => setFormData(prev => ({...prev, configurationFs: fs, configurationIndex: undefined}))}
+                    />
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <PlanningNumberCell
                       label="Configuration weight"
                       value={formData.configurationWeights}
-                      onChange={(weight) => setFormData(prev => ({...prev, configurationWeights: weight, configurationIndex: undefined}))}
+                      onChange={(weight) => setConfiguration(weight)}
                     />
                   </View>
                   <View style={[styles.weightCell, styles.colIndex]}>
                     <PlanningNumberCell
                       label="Configuration Idx"
                       value={configIdx}
-                      onChange={(index) => setFormData(prev => ({...prev, configurationIndex: index}))}
+                      onChange={(index) => setConfiguration(formData.configurationWeights, index)}
                     />
                   </View>
                   <View style={[styles.weightCell, styles.colCum]}>
@@ -326,7 +340,7 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                       label="Configuration"
                       weight={formData.configurationWeights}
                       index={configIdx}
-                      onApply={({weight, index}) => setFormData(prev => ({...prev, configurationWeights: weight, configurationIndex: index}))}
+                      onApply={({weight, index}) => setConfiguration(weight, index)}
                     />
                   </View>
                 </View>

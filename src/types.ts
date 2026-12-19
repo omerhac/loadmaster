@@ -64,5 +64,6 @@ export type MissionSettings = {
     foodWeight: number;
     configurationWeights: number;
     configurationIndex?: number;
+    configurationFs?: number;
     etcIndex?: number;
 }

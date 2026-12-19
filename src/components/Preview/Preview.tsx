@@ -150,7 +150,8 @@ const Preview = ({
 
   // Calculate individual indices for each item type
   const emptyIdx = cv?.emptyAircraftMACIndex ?? 0;
-  const configIdx = calculateConfigurationIndex(missionSettings?.configurationWeights ?? 0, missionSettings?.configurationIndex);
+  const configFs = missionSettings?.configurationFs ?? WEIGHT_STATIONS.configuration;
+  const configIdx = calculateConfigurationIndex(missionSettings?.configurationWeights ?? 0, missionSettings?.configurationIndex, configFs);
   const crewGearIdx = calculateCrewGearIndex(missionSettings?.crewGearWeight ?? 0);
   const foodIdx = calculateFoodIndex(missionSettings?.foodWeight ?? 0);
   const safetyGearIdx = calculateSafetyGearIndex(missionSettings?.safetyGearWeight ?? 0);
@@ -231,7 +232,7 @@ const Preview = ({
                     <Text style={styles.weightText}>Configuration</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colFs]}>
-                    <Text style={styles.weightTextCenter}>{WEIGHT_STATIONS.configuration.toFixed(2)}</Text>
+                    <Text style={styles.weightTextCenter}>{configFs.toFixed(2)}</Text>
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
                     <Text style={styles.weightTextCenter}>{fmt(missionSettings?.configurationWeights)}</Text>

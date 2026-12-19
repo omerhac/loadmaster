@@ -16,6 +16,7 @@ import {
   calculateCrewFs,
   calculateCrewIndex,
   calculateConfigurationIndex,
+  calculateConfigurationFs,
   calculateEtcIndex,
 } from '../../../src/services/mac';
 
@@ -144,6 +145,25 @@ describe('MAC Calculation Service', () => {
     expect(fs).toBeCloseTo(349.636470588, 8);
     expect(calculateCrewIndex(2, fs!)).toBeCloseTo(-1.25, 10);
     expect(calculateCrewFs(0, -1.25)).toBeUndefined();
+  });
+
+  it('converts configuration FS to index and back using its weight', () => {
+    expect(calculateConfigurationIndex(1000, undefined, 600)).toBeCloseTo(1.3308, 10);
+    expect(calculateConfigurationIndex(1000)).toBeCloseTo(-0.6692, 10);
+    const fs = calculateConfigurationFs(637, 0.6);
+    expect(calculateConfigurationIndex(637, undefined, fs!)).toBeCloseTo(0.6, 10);
+    expect(calculateConfigurationFs(0, 2.8)).toBeUndefined();
+  });
+
+  it('uses the saved configuration FS in mission totals', async () => {
+    const original = (await getMissionById(missionId)).results[0].data as Mission;
+    const base = await updateMission({...original, configuration_weights: 0, configuration_index: null, configuration_fs: null});
+    expect(base.error).toBeUndefined();
+    const initialIndex = await calculateTotalIndex(missionId);
+    const updated = await updateMission({...original, configuration_weights: 1000, configuration_index: null, configuration_fs: 600});
+    expect(updated.error).toBeUndefined();
+    expect((await getMissionById(missionId)).results[0].data?.configuration_fs).toBe(600);
+    expect(await calculateTotalIndex(missionId)).toBeCloseTo(initialIndex + 1.3308, 8);
   });
 
   it('includes saved cockpit crew and manual indices in mission totals, preserving a zero override', async () => {

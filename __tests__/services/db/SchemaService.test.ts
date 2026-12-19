@@ -65,7 +65,7 @@ describe('SchemaService Integration Tests', () => {
     await initializeLoadmasterDatabase(testDb);
     await initializeLoadmasterDatabase(testDb);
 
-    const missions = await testDb.executeQuery('SELECT id, name, cockpit, cockpit_fs, configuration_index, etc_index FROM mission;');
+    const missions = await testDb.executeQuery('SELECT id, name, cockpit, cockpit_fs, configuration_index, etc_index, configuration_fs FROM mission;');
     expect(missions.results[0].data).toEqual({
       id: 5,
       name: 'Existing mission',
@@ -73,7 +73,18 @@ describe('SchemaService Integration Tests', () => {
       cockpit_fs: 0,
       configuration_index: null,
       etc_index: null,
+      configuration_fs: null,
     });
+  });
+
+  it('seeds the configuration presets once', async () => {
+    await initializeLoadmasterDatabase(testDb);
+    await testDb.executeQuery("DELETE FROM planning_preset WHERE name = 'גלגלות על הרמפה';");
+    await initializeLoadmasterDatabase(testDb);
+
+    const presets = await testDb.executeQuery("SELECT name, weight, weight_index FROM planning_preset WHERE kind = 'configuration' ORDER BY id;");
+    expect(presets.results).toHaveLength(12);
+    expect(presets.results[1].data).toEqual({name: '03א - רכב קל גלגלות בבית גלגל', weight: 637, weight_index: 0});
   });
 
   it('should initialize the database with all tables', async () => {

@@ -154,8 +154,16 @@ export const WEIGHT_STATIONS = {
  * @param weight - The configuration weight in pounds
  * @returns The MAC index contribution
  */
-export function calculateConfigurationIndex(weight: number, override?: number | null): number {
-  return override ?? (CONFIG_STATION - MAC_REFERENCE) * weight / MAC_DIVISOR;
+export function calculateConfigurationIndex(
+  weight: number,
+  override?: number | null,
+  fs: number = CONFIG_STATION,
+): number {
+  return override ?? (fs - MAC_REFERENCE) * weight / MAC_DIVISOR;
+}
+
+export function calculateConfigurationFs(weight: number, index: number): number | undefined {
+  return weight !== 0 ? MAC_REFERENCE + index * MAC_DIVISOR / weight : undefined;
 }
 
 /**
@@ -218,7 +226,11 @@ export async function calculateAdditionalWeightsMACIndex(missionId: number): Pro
   totalAdditionalMAC += calculateCrewIndex(mission.cockpit ?? 0, mission.cockpit_fs ?? 0);
 
   // Configuration weights
-  totalAdditionalMAC += calculateConfigurationIndex(mission.configuration_weights, mission.configuration_index);
+  totalAdditionalMAC += calculateConfigurationIndex(
+    mission.configuration_weights,
+    mission.configuration_index,
+    mission.configuration_fs ?? CONFIG_STATION,
+  );
 
   // Crew gear weight
   totalAdditionalMAC += calculateCrewGearIndex(mission.crew_gear_weight);
