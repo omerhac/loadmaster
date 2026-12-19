@@ -314,7 +314,11 @@ const MissionSettingsComponent: React.FC<MissionSettingsProps> = ({
                     <PlanningNumberCell
                       label="Configuration FS"
                       value={configFs}
-                      onChange={(fs) => setFormData(prev => ({...prev, configurationFs: fs, configurationIndex: undefined}))}
+                      onChange={(fs) => setFormData(prev => ({
+                        ...prev,
+                        configurationFs: fs,
+                        configurationIndex: prev.configurationWeights === 0 ? prev.configurationIndex : undefined,
+                      }))}
                     />
                   </View>
                   <View style={[styles.weightCell, styles.colWeight]}>
