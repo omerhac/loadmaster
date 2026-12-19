@@ -127,9 +127,8 @@ export default function PlanningPresets({
                         onApply(preset);
                         close();
                       }}>
-                      <Text style={styles.weightText}>
-                        {preset.name} · {preset.weight} lb · Idx {preset.index}
-                      </Text>
+                      <Text style={styles.weightText}>{preset.name}</Text>
+                      <Text style={styles.weightText}>{`${preset.weight} lb · Idx ${preset.index}`}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       disabled={busy}
