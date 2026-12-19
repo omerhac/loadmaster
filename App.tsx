@@ -59,6 +59,7 @@ import {updateMission} from './src/services/db/operations/MissionOperations';
 import {
   xPositionToFs,
   fsToXPosition,
+  getCargoCenterOfGravity,
   updateCargoItemPosition,
 } from './src/utils/cargoUtils';
 import {Graphs} from './src/components/Graphs/Graphs';
@@ -85,7 +86,7 @@ function convertDbCargoItemToCargoItem(item: DbCargoItem): CargoItem {
   const width = item.width ?? 0;
   const height = item.height ?? 0;
   const weight = item.weight ?? 0;
-  const cog = item.cog ?? 0;
+  const cog = getCargoCenterOfGravity(length, item.cog ?? 0);
   const cargo_type_id = item.cargo_type_id ?? 1;
   // Only calculate FS for items that are onDeck, otherwise default to 0
   const fs =
@@ -143,11 +144,15 @@ async function convertDbMissionToMissionSettings(
     passengers: 0, // TODO: Add passengers field to mission table
     etc: 0, // TODO: Add etc field to mission table
     etcFs: 0, // TODO: Add etcFs field to mission table
-    cockpit: 0, // TODO: ??
+    cockpit: toNumber(mission.cockpit),
+    cockpitFs: toNumber(mission.cockpit_fs),
     safetyGearWeight: toNumber(mission.safety_gear_weight),
     foodWeight: toNumber(mission.food_weight),
     etcWeight: toNumber(mission.etc_weight),
     configurationWeights: toNumber(mission.configuration_weights),
+    configurationIndex: mission.configuration_index ?? undefined,
+    configurationFs: mission.configuration_fs ?? undefined,
+    etcIndex: mission.etc_index ?? undefined,
     crewGearWeight: toNumber(mission.crew_gear_weight),
     fuelPods: false,
     fuelDistribution: {
@@ -608,7 +613,6 @@ function App(): React.JSX.Element {
   );
 
   const handleMissionSave = useCallback(async (settings: MissionSettings) => {
-    setMissionSettings(settings);
     const mission: Mission = {
       id: parseInt(settings.id, 10),
       name: settings.name,
@@ -616,11 +620,16 @@ function App(): React.JSX.Element {
       modified_date: new Date().toISOString(),
       loadmasters: settings.loadmasters,
       loadmasters_fs: settings.loadmastersFs,
+      cockpit: settings.cockpit,
+      cockpit_fs: settings.cockpitFs,
       configuration_weights: settings.configurationWeights,
+      configuration_index: settings.configurationIndex,
+      configuration_fs: settings.configurationFs,
       crew_gear_weight: settings.crewGearWeight,
       food_weight: settings.foodWeight,
       safety_gear_weight: settings.safetyGearWeight,
       etc_weight: settings.etcWeight,
+      etc_index: settings.etcIndex,
       outboard_fuel: settings.fuelDistribution.outbd,
       inboard_fuel: settings.fuelDistribution.inbd,
       fuselage_fuel: settings.fuelDistribution.fuselage,
@@ -630,7 +639,10 @@ function App(): React.JSX.Element {
       aircraft_empty_weight: settings.aircraftEmptyWeight,
     };
     try {
-      await updateMission(mission);
+      const result = await updateMission(mission);
+      if (result.error) {
+        throw new Error(result.error.message);
+      }
 
       const aircraftResult = await getAircraftById(settings.aircraftId);
       if (aircraftResult.results.length > 0 && aircraftResult.results[0].data) {
@@ -644,6 +656,7 @@ function App(): React.JSX.Element {
 
         await updateAircraft(updatedAircraft);
       }
+      setMissionSettings(settings);
     } catch (error) {
       console.error('Error updating mission:', error);
     }
@@ -736,11 +749,16 @@ function App(): React.JSX.Element {
           modified_date: new Date().toISOString(),
           loadmasters: missionSettings.loadmasters,
           loadmasters_fs: missionSettings.loadmastersFs,
+          cockpit: missionSettings.cockpit,
+          cockpit_fs: missionSettings.cockpitFs,
           configuration_weights: missionSettings.configurationWeights,
+          configuration_index: missionSettings.configurationIndex,
+          configuration_fs: missionSettings.configurationFs,
           crew_gear_weight: missionSettings.crewGearWeight,
           food_weight: missionSettings.foodWeight,
           safety_gear_weight: missionSettings.safetyGearWeight,
           etc_weight: missionSettings.etcWeight,
+          etc_index: missionSettings.etcIndex,
           outboard_fuel: missionSettings.fuelDistribution.outbd,
           inboard_fuel: missionSettings.fuelDistribution.inbd,
           fuselage_fuel: missionSettings.fuelDistribution.fuselage,

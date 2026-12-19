@@ -44,7 +44,7 @@ describe('SchemaService Integration Tests', () => {
     const schemas = getSchemaDefinitions();
 
     // Check if all expected schemas are returned
-    expect(schemas.length).toBe(8);
+    expect(schemas.length).toBe(9);
 
     // Check for specific table names
     const tableNames = schemas.map(schema => schema.tableName);
@@ -56,6 +56,51 @@ describe('SchemaService Integration Tests', () => {
     expect(tableNames).toContain('compartment');
     expect(tableNames).toContain('load_constraints');
     expect(tableNames).toContain('allowed_mac_constraints');
+    expect(tableNames).toContain('planning_preset');
+  });
+
+  it('migrates existing missions without replacing their data', async () => {
+    await testDb.initializeSchema("CREATE TABLE mission (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO mission VALUES (5, 'Existing mission');");
+
+    await initializeLoadmasterDatabase(testDb);
+    await initializeLoadmasterDatabase(testDb);
+
+    const missions = await testDb.executeQuery('SELECT id, name, cockpit, cockpit_fs, configuration_index, etc_index, configuration_fs FROM mission;');
+    expect(missions.results[0].data).toEqual({
+      id: 5,
+      name: 'Existing mission',
+      cockpit: 0,
+      cockpit_fs: 0,
+      configuration_index: null,
+      etc_index: null,
+      configuration_fs: null,
+    });
+  });
+
+  it('caps saved cargo CG at the cargo length while keeping its FS', async () => {
+    await initializeLoadmasterDatabase(testDb);
+    await testDb.executeQuery('PRAGMA foreign_keys = OFF;');
+    const inserted = await testDb.executeQuery(`
+      INSERT INTO cargo_item (mission_id, cargo_type_id, name, weight, length, width, height,
+        forward_overhang, back_overhang, cog, x_start_position, y_start_position, status)
+      VALUES (1, 1, 'Legacy', 1000, 50, 40, 30, 0, 0, 80, 400, 0, 'onDeck');
+    `);
+    expect(inserted.error).toBeUndefined();
+    await testDb.executeQuery('PRAGMA foreign_keys = ON;');
+    await initializeLoadmasterDatabase(testDb);
+
+    const items = await testDb.executeQuery("SELECT cog, x_start_position FROM cargo_item WHERE name = 'Legacy';");
+    expect(items.results[0].data).toEqual({cog: 50, x_start_position: 430});
+  });
+
+  it('seeds the configuration presets once', async () => {
+    await initializeLoadmasterDatabase(testDb);
+    await testDb.executeQuery("DELETE FROM planning_preset WHERE name = 'גלגלות על הרמפה';");
+    await initializeLoadmasterDatabase(testDb);
+
+    const presets = await testDb.executeQuery("SELECT name, weight, weight_index FROM planning_preset WHERE kind = 'configuration' ORDER BY id;");
+    expect(presets.results).toHaveLength(12);
+    expect(presets.results[1].data).toEqual({name: '03א - רכב קל גלגלות בבית גלגל', weight: 637, weight_index: 0});
   });
 
   it('should initialize the database with all tables', async () => {

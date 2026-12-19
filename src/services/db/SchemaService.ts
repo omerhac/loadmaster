@@ -3,18 +3,60 @@
  */
 
 import { SchemaDefinition } from './DatabaseTypes';
-import { DatabaseFactory } from './DatabaseService';
+import { DatabaseFactory, DatabaseInterface } from './DatabaseService';
 import { TestDatabaseService } from './TestDatabaseService';
+import { CONFIGURATION_PRESETS } from '../../data/configurationPresets';
+
+const MISSION_PLANNING_COLUMNS = {
+  cockpit: 'REAL NOT NULL DEFAULT 0',
+  cockpit_fs: 'REAL NOT NULL DEFAULT 0',
+  configuration_index: 'REAL',
+  etc_index: 'REAL',
+  configuration_fs: 'REAL',
+};
 /**
  * Creates the complete database schema for the LoadMaster application
  */
 export async function initializeLoadmasterDatabase(provided_db: TestDatabaseService | null = null): Promise<void> {
-  if (provided_db) {
-    await provided_db.initializeSchema(generateSchemaSQL());
-  } else {
-    const db = await DatabaseFactory.getDatabase();
-    await db.initializeSchema(generateSchemaSQL());
+  const db = provided_db ?? await DatabaseFactory.getDatabase();
+  await db.initializeSchema(generateSchemaSQL());
+
+  const columns = await db.executeQuery('PRAGMA table_info(mission);');
+  if (columns.error) { throw new Error(columns.error.message); }
+  const existing = new Set(columns.results.map(result => result.data?.name));
+  for (const [name, definition] of Object.entries(MISSION_PLANNING_COLUMNS)) {
+    if (!existing.has(name)) {
+      const result = await db.executeQuery(`ALTER TABLE mission ADD COLUMN ${name} ${definition};`);
+      if (result.error) { throw new Error(result.error.message); }
+    }
   }
+  await seedConfigurationPresets(db);
+  await capCargoCenterOfGravity(db);
+}
+
+async function capCargoCenterOfGravity(db: DatabaseInterface): Promise<void> {
+  const result = await db.executeQuery(`
+    UPDATE cargo_item
+    SET x_start_position = x_start_position + cog - MAX(0, MIN(length, cog)),
+        cog = MAX(0, MIN(length, cog))
+    WHERE cog > length OR cog < 0;
+  `);
+  if (result.error) { throw new Error(result.error.message); }
+}
+
+async function seedConfigurationPresets(db: DatabaseInterface): Promise<void> {
+  const version = await db.executeQuery('PRAGMA user_version;');
+  if (version.error) { throw new Error(version.error.message); }
+  if (Number(version.results[0]?.data?.user_version ?? 0) >= 1) { return; }
+  for (const preset of CONFIGURATION_PRESETS) {
+    const result = await db.executeQuery(
+      "INSERT INTO planning_preset (kind, name, weight, weight_index) VALUES ('configuration', ?, ?, ?);",
+      [preset.name, preset.weight, preset.index],
+    );
+    if (result.error) { throw new Error(result.error.message); }
+  }
+  const updated = await db.executeQuery('PRAGMA user_version = 1;');
+  if (updated.error) { throw new Error(updated.error.message); }
 }
 
 /**
@@ -33,6 +75,7 @@ export function getSchemaDefinitions(): SchemaDefinition[] {
     getUserTableSchema(),
     getAircraftTableSchema(),
     getMissionTableSchema(),
+    getPlanningPresetTableSchema(),
     getCargoTypeTableSchema(),
     getCargoItemTableSchema(),
     getCompartmentTableSchema(),
@@ -107,7 +150,23 @@ export function getMissionTableSchema(): SchemaDefinition {
         external_fuel REAL NOT NULL DEFAULT 0,
         aircraft_id INTEGER NOT NULL,
         aircraft_empty_weight REAL,
+        ${Object.entries(MISSION_PLANNING_COLUMNS).map(([name, definition]) => `${name} ${definition}`).join(',\n        ')},
         FOREIGN KEY (aircraft_id) REFERENCES aircraft (id)
+      );
+    `,
+  };
+}
+
+function getPlanningPresetTableSchema(): SchemaDefinition {
+  return {
+    tableName: 'planning_preset',
+    createStatement: `
+      CREATE TABLE IF NOT EXISTS planning_preset (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK (kind IN ('configuration', 'etc')),
+        name TEXT NOT NULL,
+        weight REAL NOT NULL,
+        weight_index REAL NOT NULL
       );
     `,
   };

@@ -13,6 +13,11 @@ import {
   calculateCargoMACIndex,
   calculateTotalIndex,
   calculateZeroFuelWeight,
+  calculateCrewFs,
+  calculateCrewIndex,
+  calculateConfigurationIndex,
+  calculateConfigurationFs,
+  calculateEtcIndex,
 } from '../../../src/services/mac';
 
 import { setupTestDatabase, cleanupTestDatabase } from '../db/testHelpers';
@@ -25,6 +30,8 @@ import {
   createMission,
   createCargoType,
   createCargoItem,
+  getMissionById,
+  updateMission,
 } from '../../../src/services/db/operations';
 import { DEFAULT_LOADMASTER_WEIGHT } from '../../../src/constants';
 
@@ -132,6 +139,54 @@ describe('MAC Calculation Service', () => {
     });
   });
 
+  it('converts crew FS to index and back without rounding the source of truth', () => {
+    expect(calculateCrewIndex(2, 400)).toBeCloseTo(-0.907528, 6);
+    const fs = calculateCrewFs(2, -1.25);
+    expect(fs).toBeCloseTo(349.636470588, 8);
+    expect(calculateCrewIndex(2, fs!)).toBeCloseTo(-1.25, 10);
+    expect(calculateCrewFs(0, -1.25)).toBeUndefined();
+  });
+
+  it('converts configuration FS to index and back using its weight', () => {
+    expect(calculateConfigurationIndex(1000, undefined, 600)).toBeCloseTo(1.3308, 10);
+    expect(calculateConfigurationIndex(1000)).toBeCloseTo(-0.6692, 10);
+    const fs = calculateConfigurationFs(637, 0.6);
+    expect(calculateConfigurationIndex(637, undefined, fs!)).toBeCloseTo(0.6, 10);
+    expect(calculateConfigurationFs(0, 2.8)).toBeUndefined();
+  });
+
+  it('uses the saved configuration FS in mission totals', async () => {
+    const original = (await getMissionById(missionId)).results[0].data as Mission;
+    const base = await updateMission({...original, configuration_weights: 0, configuration_index: null, configuration_fs: null});
+    expect(base.error).toBeUndefined();
+    const initialIndex = await calculateTotalIndex(missionId);
+    const updated = await updateMission({...original, configuration_weights: 1000, configuration_index: null, configuration_fs: 600});
+    expect(updated.error).toBeUndefined();
+    expect((await getMissionById(missionId)).results[0].data?.configuration_fs).toBe(600);
+    expect(await calculateTotalIndex(missionId)).toBeCloseTo(initialIndex + 1.3308, 8);
+  });
+
+  it('includes saved cockpit crew and manual indices in mission totals, preserving a zero override', async () => {
+    const original = (await getMissionById(missionId)).results[0].data as Mission;
+    const initialWeight = await calculateTotalAircraftWeight(missionId);
+    const initialBaseWeight = await calculateBaseWeight(missionId);
+    const initialIndex = await calculateTotalIndex(missionId);
+    const cockpitFs = 400;
+    const configurationIndex = -2;
+    const updated = await updateMission({...original, cockpit: 2, cockpit_fs: cockpitFs, configuration_index: configurationIndex, etc_index: 0});
+    expect(updated.error).toBeUndefined();
+    expect(await calculateTotalAircraftWeight(missionId)).toBe(initialWeight + 340);
+    expect(await calculateBaseWeight(missionId)).toBe(initialBaseWeight + 340);
+    expect(await calculateTotalIndex(missionId)).toBeCloseTo(
+      initialIndex + calculateCrewIndex(2, cockpitFs) + configurationIndex - calculateEtcIndex(original.etc_weight),
+      8,
+    );
+
+    const reset = await updateMission({...original, configuration_weights: 250});
+    expect(reset.error).toBeUndefined();
+    expect(await calculateTotalIndex(missionId)).toBeCloseTo(initialIndex + calculateConfigurationIndex(250), 8);
+  });
+
   describe('calculateLoadmastersIndex', () => {
     it('should calculate the MAC index contribution from loadmasters', async () => {
       const index = await calculateLoadmastersIndex(missionId);
@@ -160,6 +215,46 @@ describe('MAC Calculation Service', () => {
       // index = (530 - 533.46) * 20000 / 50000 = -1.384
 
       expect(macIndex).toBeCloseTo(-1.384, 2);
+    });
+
+    it('uses the saved cargo CG instead of the cargo midpoint', async () => {
+      const result = await createCargoItem({
+        mission_id: missionId,
+        cargo_type_id: cargoTypeId,
+        name: 'Front CG Cargo',
+        weight: 1000,
+        length: 100,
+        width: 3,
+        height: 2,
+        forward_overhang: 0,
+        back_overhang: 0,
+        cog: 0,
+        x_start_position: 500,
+        y_start_position: 2,
+        status: 'onDeck',
+      });
+      const macIndex = await calculateMACIndex(result.results[0].lastInsertId as number);
+      expect(macIndex).toBeCloseTo((500 - 533.46) * 1000 / 50000, 8);
+    });
+
+    it('clamps a saved CG beyond the cargo length to the cargo end', async () => {
+      const result = await createCargoItem({
+        mission_id: missionId,
+        cargo_type_id: cargoTypeId,
+        name: 'Shortened Cargo',
+        weight: 1000,
+        length: 50,
+        width: 3,
+        height: 2,
+        forward_overhang: 0,
+        back_overhang: 0,
+        cog: 80,
+        x_start_position: 500,
+        y_start_position: 2,
+        status: 'onDeck',
+      });
+      const macIndex = await calculateMACIndex(result.results[0].lastInsertId as number);
+      expect(macIndex).toBeCloseTo((550 - 533.46) * 1000 / 50000, 8);
     });
 
     it('should throw an error for non-existent cargo item', async () => {
@@ -192,6 +287,14 @@ describe('MAC Calculation Service', () => {
       const expectedBaseWeight = 83288 + 0 + loadmastersWeight + 0 + 0 + 250 + 637;
 
       expect(baseWeight).toBeCloseTo(expectedBaseWeight, 1);
+    });
+
+    it('uses the empty weight saved on the mission over the shared aircraft weight', async () => {
+      const original = (await getMissionById(missionId)).results[0].data as Mission;
+      const [initialBase, initialTotal] = await Promise.all([calculateBaseWeight(missionId), calculateTotalAircraftWeight(missionId)]);
+      await updateMission({...original, aircraft_empty_weight: 83288 + 500});
+      expect(await calculateBaseWeight(missionId)).toBeCloseTo(initialBase + 500, 8);
+      expect(await calculateTotalAircraftWeight(missionId)).toBeCloseTo(initialTotal + 500, 8);
     });
 
     it('should throw an error for non-existent mission', async () => {

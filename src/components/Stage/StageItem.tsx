@@ -131,8 +131,8 @@ const StageItem: React.FC<StageItemProps> = React.memo(({
       style={[
         styles.cargoItem,
         {
-          width: item.width,
-          height: item.length,
+          width: item.length,
+          height: item.width,
           transform: [
             { translateX: translateX },
             { translateY: translateY },

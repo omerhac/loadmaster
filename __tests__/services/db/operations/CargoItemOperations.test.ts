@@ -188,6 +188,28 @@ describe('CargoItem Operations', () => {
     expect(getResult.results[0].data?.color).toBe('#e74c3c');
   });
 
+  it('caps a saved CG at the cargo length', async () => {
+    const base: CargoItem = {
+      mission_id: missionId,
+      cargo_type_id: cargoTypeId,
+      name: 'CG Item',
+      weight: 1000,
+      length: 50,
+      width: 40,
+      height: 30,
+      forward_overhang: 0,
+      back_overhang: 0,
+      cog: 80,
+      x_start_position: 10,
+      y_start_position: 5,
+    };
+    const cargoItemId = (await createCargoItem(base)).results[0].lastInsertId as number;
+    expect((await getCargoItemById(cargoItemId)).results[0].data?.cog).toBe(50);
+
+    await updateCargoItem({...base, id: cargoItemId, length: 40, cog: 45});
+    expect((await getCargoItemById(cargoItemId)).results[0].data?.cog).toBe(40);
+  });
+
   it('should delete cargo item', async () => {
     // Create test cargo item with minimal fields
     const cargoItem: CargoItem = {

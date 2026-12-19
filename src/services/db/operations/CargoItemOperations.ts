@@ -5,6 +5,11 @@
 import { DatabaseFactory } from '../DatabaseService';
 import { DatabaseResponse } from '../DatabaseTypes';
 import { CargoItem } from './types';
+import { getCargoCenterOfGravity } from '../../../utils/cargoUtils';
+
+function clampCargoCog(length: number | undefined, cog: number | undefined): number | undefined {
+  return length === undefined || length === null ? cog : getCargoCenterOfGravity(length, cog ?? undefined);
+}
 
 /**
  * Create a new cargo item
@@ -23,6 +28,7 @@ export async function createCargoItem(cargoItem: CargoItem): Promise<DatabaseRes
   }
 
   const cargoType = cargoTypeResult.results[0].data;
+  const length = cargoItem.length || cargoType?.default_length;
 
   const sql = `
     INSERT INTO cargo_item (
@@ -37,12 +43,12 @@ export async function createCargoItem(cargoItem: CargoItem): Promise<DatabaseRes
     cargoItem.cargo_type_id,
     cargoItem.name,
     cargoItem.weight || cargoType?.default_weight,
-    cargoItem.length || cargoType?.default_length,
+    length,
     cargoItem.width || cargoType?.default_width,
     cargoItem.height || cargoType?.default_height,
     cargoItem.forward_overhang || cargoType?.default_forward_overhang,
     cargoItem.back_overhang || cargoType?.default_back_overhang,
-    cargoItem.cog || cargoType?.default_cog,
+    clampCargoCog(length, cargoItem.cog ?? cargoType?.default_cog),
     cargoItem.x_start_position,
     cargoItem.y_start_position,
     cargoItem.status || 'inventory',
@@ -101,7 +107,7 @@ export async function updateCargoItem(cargoItem: CargoItem): Promise<DatabaseRes
     cargoItem.height,
     cargoItem.forward_overhang,
     cargoItem.back_overhang,
-    cargoItem.cog || 0,
+    clampCargoCog(cargoItem.length, cargoItem.cog || 0),
     cargoItem.x_start_position,
     cargoItem.y_start_position,
     cargoItem.status || 'inventory',

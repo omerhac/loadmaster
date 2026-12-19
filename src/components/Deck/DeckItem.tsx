@@ -176,8 +176,8 @@ const DeckItem: React.FC<DeckItemProps> = ({
   deckOffsetRef.current = deckOffset;
   onUpdateItemStatusRef.current = onUpdateItemStatus;
 
-  const itemPixelWidth = convertInchesToPixelSize(item.width, deckSize);
-  const itemPixelHeight = convertInchesToPixelSize(item.length, deckSize);
+  const itemPixelWidth = convertInchesToPixelSize(item.length, deckSize);
+  const itemPixelHeight = convertInchesToPixelSize(item.width, deckSize);
   const actualBounds = calculateActualImageBounds(deckSize);
 
   const inchesOffset = deckSize && deckSize.width > 0 && deckSize.height > 0
@@ -256,8 +256,8 @@ const DeckItem: React.FC<DeckItemProps> = ({
         const deck_y_top_bound = currActualBounds.offsetY + (currActualBounds.height * DECK_Y_TOP_BOUND_RELATIVE_OFFSET);
         const deck_y_bottom_bound = currActualBounds.height * DECK_Y_BOTTOM_BOUND_RELATIVE_OFFSET;
 
-        const itemWidth = convertInchesToPixelSize(currentItem.width, currentDeckSize);
-        const itemHeight = convertInchesToPixelSize(currentItem.length, currentDeckSize);
+        const itemWidth = convertInchesToPixelSize(currentItem.length, currentDeckSize);
+        const itemHeight = convertInchesToPixelSize(currentItem.width, currentDeckSize);
 
         const clampedX = Math.max(
           fs_250_pixel_offset,

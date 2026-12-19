@@ -15,6 +15,7 @@ import { createAllowedMacConstraint, getAllAllowedMacConstraints } from './servi
 import { MAC_CONSTRAINTS_DATA } from './data/macConstraints';
 
 export default async function initAppDatabase() {
+    await initializeLoadmasterDatabase();
     try {
         const allAircraft = await getAllAircraft();
         if (allAircraft.count > 0) {
@@ -27,10 +28,6 @@ export default async function initAppDatabase() {
     }
 
     try {
-        console.log('Initializing database schemas...');
-        await initializeLoadmasterDatabase();
-        console.log('Database schemas initialized successfully');
-
         // Verify tables were created
         const { DatabaseFactory } = require('./services/db/DatabaseService');
         const db = await DatabaseFactory.getDatabase();

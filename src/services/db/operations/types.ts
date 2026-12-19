@@ -23,11 +23,16 @@ export interface Mission {
   modified_date: string;
   loadmasters: number;
   loadmasters_fs: number;
+  cockpit?: number;
+  cockpit_fs?: number;
   configuration_weights: number;
+  configuration_index?: number | null;
+  configuration_fs?: number | null;
   crew_gear_weight: number;
   food_weight: number;
   safety_gear_weight: number;
   etc_weight: number;
+  etc_index?: number | null;
   outboard_fuel: number;
   inboard_fuel: number;
   fuselage_fuel: number;
