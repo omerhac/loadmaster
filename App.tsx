@@ -59,6 +59,7 @@ import {updateMission} from './src/services/db/operations/MissionOperations';
 import {
   xPositionToFs,
   fsToXPosition,
+  getCargoCenterOfGravity,
   updateCargoItemPosition,
 } from './src/utils/cargoUtils';
 import {Graphs} from './src/components/Graphs/Graphs';
@@ -85,7 +86,7 @@ function convertDbCargoItemToCargoItem(item: DbCargoItem): CargoItem {
   const width = item.width ?? 0;
   const height = item.height ?? 0;
   const weight = item.weight ?? 0;
-  const cog = item.cog ?? 0;
+  const cog = getCargoCenterOfGravity(length, item.cog ?? 0);
   const cargo_type_id = item.cargo_type_id ?? 1;
   // Only calculate FS for items that are onDeck, otherwise default to 0
   const fs =
