@@ -107,8 +107,8 @@ export async function calculateMACIndex(cargoItemId: number): Promise<number> {
     throw new Error(`Cargo item data is undefined for ID ${cargoItemId}`);
   }
 
-  // 2. Calculate center point using cargo item's dimensions
-  const centerX = cargoItem.x_start_position + (cargoItem.length / 2);
+  // 2. Calculate the cargo item's CG station from its saved CG
+  const centerX = cargoItem.x_start_position + (cargoItem.cog ?? cargoItem.length / 2);
 
   // 3. Calculate MAC index using the exact formula from the spec
   const index = (centerX - 533.46) * cargoItem.weight / 50000;
@@ -295,7 +295,7 @@ export async function calculateTotalAircraftWeight(missionId: number): Promise<n
 
   // 6. Sum all weights to get gross weight
   const crewWeight = calculateLoadmastersWeight(mission.loadmasters + (mission.cockpit ?? 0));
-  const grossWeight = aircraft.empty_weight +
+  const grossWeight = (mission.aircraft_empty_weight ?? aircraft.empty_weight) +
                       crewWeight +
                       mission.configuration_weights +
                       mission.crew_gear_weight +
@@ -392,7 +392,7 @@ export async function calculateBaseWeight(missionId: number): Promise<number> {
   }
 
   const crewWeight = calculateLoadmastersWeight(mission.loadmasters + (mission.cockpit ?? 0));
-  const baseWeight = aircraft.empty_weight +
+  const baseWeight = (mission.aircraft_empty_weight ?? aircraft.empty_weight) +
                     mission.configuration_weights +
                     crewWeight +
                     mission.crew_gear_weight +

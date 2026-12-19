@@ -217,6 +217,26 @@ describe('MAC Calculation Service', () => {
       expect(macIndex).toBeCloseTo(-1.384, 2);
     });
 
+    it('uses the saved cargo CG instead of the cargo midpoint', async () => {
+      const result = await createCargoItem({
+        mission_id: missionId,
+        cargo_type_id: cargoTypeId,
+        name: 'Front CG Cargo',
+        weight: 1000,
+        length: 100,
+        width: 3,
+        height: 2,
+        forward_overhang: 0,
+        back_overhang: 0,
+        cog: 0,
+        x_start_position: 500,
+        y_start_position: 2,
+        status: 'onDeck',
+      });
+      const macIndex = await calculateMACIndex(result.results[0].lastInsertId as number);
+      expect(macIndex).toBeCloseTo((500 - 533.46) * 1000 / 50000, 8);
+    });
+
     it('should throw an error for non-existent cargo item', async () => {
       await expect(calculateMACIndex(99999)).rejects.toThrow('Cargo item with ID 99999 not found');
     });
@@ -247,6 +267,14 @@ describe('MAC Calculation Service', () => {
       const expectedBaseWeight = 83288 + 0 + loadmastersWeight + 0 + 0 + 250 + 637;
 
       expect(baseWeight).toBeCloseTo(expectedBaseWeight, 1);
+    });
+
+    it('uses the empty weight saved on the mission over the shared aircraft weight', async () => {
+      const original = (await getMissionById(missionId)).results[0].data as Mission;
+      const [initialBase, initialTotal] = await Promise.all([calculateBaseWeight(missionId), calculateTotalAircraftWeight(missionId)]);
+      await updateMission({...original, aircraft_empty_weight: 83288 + 500});
+      expect(await calculateBaseWeight(missionId)).toBeCloseTo(initialBase + 500, 8);
+      expect(await calculateTotalAircraftWeight(missionId)).toBeCloseTo(initialTotal + 500, 8);
     });
 
     it('should throw an error for non-existent mission', async () => {

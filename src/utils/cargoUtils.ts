@@ -90,8 +90,7 @@ export function calculateCargoItemMACIndex(item: CargoItem): number {
     return 0;
   }
 
-  // Calculate center point using cargo item's dimensions
-  const centerX = item.position.x + (item.length / 2);
+  const centerX = item.position.x + item.cog;
 
   // Use the same formula as MacCalculationService
   const macIndex = (centerX - 533.46) * item.weight / 50000;
