@@ -31,6 +31,17 @@ export async function initializeLoadmasterDatabase(provided_db: TestDatabaseServ
     }
   }
   await seedConfigurationPresets(db);
+  await capCargoCenterOfGravity(db);
+}
+
+async function capCargoCenterOfGravity(db: DatabaseInterface): Promise<void> {
+  const result = await db.executeQuery(`
+    UPDATE cargo_item
+    SET x_start_position = x_start_position + cog - MAX(0, MIN(length, cog)),
+        cog = MAX(0, MIN(length, cog))
+    WHERE cog > length OR cog < 0;
+  `);
+  if (result.error) { throw new Error(result.error.message); }
 }
 
 async function seedConfigurationPresets(db: DatabaseInterface): Promise<void> {

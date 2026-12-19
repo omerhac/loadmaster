@@ -77,6 +77,22 @@ describe('SchemaService Integration Tests', () => {
     });
   });
 
+  it('caps saved cargo CG at the cargo length while keeping its FS', async () => {
+    await initializeLoadmasterDatabase(testDb);
+    await testDb.executeQuery('PRAGMA foreign_keys = OFF;');
+    const inserted = await testDb.executeQuery(`
+      INSERT INTO cargo_item (mission_id, cargo_type_id, name, weight, length, width, height,
+        forward_overhang, back_overhang, cog, x_start_position, y_start_position, status)
+      VALUES (1, 1, 'Legacy', 1000, 50, 40, 30, 0, 0, 80, 400, 0, 'onDeck');
+    `);
+    expect(inserted.error).toBeUndefined();
+    await testDb.executeQuery('PRAGMA foreign_keys = ON;');
+    await initializeLoadmasterDatabase(testDb);
+
+    const items = await testDb.executeQuery("SELECT cog, x_start_position FROM cargo_item WHERE name = 'Legacy';");
+    expect(items.results[0].data).toEqual({cog: 50, x_start_position: 430});
+  });
+
   it('seeds the configuration presets once', async () => {
     await initializeLoadmasterDatabase(testDb);
     await testDb.executeQuery("DELETE FROM planning_preset WHERE name = 'גלגלות על הרמפה';");
